@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Projects{% endblock %}
+
+{% block head %}
+<style>
+    .page-title {
+        font-size: 1.8rem;
+        margin-bottom: 2rem;
+    }
+
+    .project-list {
+        list-style: none;
+    }
+
+    .project-card {
+        padding: 1.25rem 0;
+        border-bottom: 1px solid #e5e5e5;
+    }
+
+    .project-card:last-child {
+        border-bottom: none;
+    }
+
+    .project-card a {
+        display: flex;
+        gap: 1rem;
+        align-items: flex-start;
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .project-card a:hover h2 {
+        color: #2563eb;
+    }
+
+    .project-thumb {
+        width: 80px;
+        height: 80px;
+        object-fit: cover;
+        border-radius: 6px;
+        flex-shrink: 0;
+    }
+
+    .project-card h2 {
+        font-size: 1.1rem;
+        margin-bottom: 0.4rem;
+        transition: color 0.15s;
+    }
+
+    .project-card p {
+        color: #6b7280;
+        font-size: 0.9rem;
+        margin: 0;
+    }
+
+    .pagination {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid #e5e5e5;
+    }
+
+    .pagination a, .pagination span {
+        font-size: 0.9rem;
+        color: #6b7280;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 3rem 0;
+        color: #6b7280;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Projects</h1>
+
+{% if projects.is_empty() %}
+    <div class="empty-state">
+        <p>No projects yet.</p>
+    </div>
+{% else %}
+    <ul class="project-list">
+        {% for project in projects %}
+        <li class="project-card">
+            <a href="/projects/{{ project.slug }}">
+                {% match project.image_url %}
+                    {% when Some with (url) %}
+                        <img class="project-thumb" src="{{ url }}" alt="{{ project.title }}">
+                    {% when None %}
+                {% endmatch %}
+                <div>
+                    <h2>{{ project.title }}</h2>
+                    {% if !project.description.is_empty() %}
+                        <p>{{ project.description }}</p>
+                    {% endif %}
+                </div>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+
+    <div class="pagination">
+        {% if pagination.page > 1 %}
+            <a href="/projects/list?page={{ pagination.page - 1 }}&size={{ pagination.size }}">&larr; Previous</a>
+        {% else %}
+            <span></span>
+        {% endif %}
+        <span>Page {{ pagination.page }}</span>
+        {% if projects.len() == pagination.size as usize %}
+            <a href="/projects/list?page={{ pagination.page + 1 }}&size={{ pagination.size }}">Next &rarr;</a>
+        {% else %}
+            <span></span>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}

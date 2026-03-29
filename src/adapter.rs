@@ -1,0 +1,414 @@
+use chrono::Utc;
+
+use crate::domain::{BlogPost, PostSummary, Project, PublishStatus};
+use crate::port::{PubishedRepository, RepositoryError};
+use std::path::{Path, PathBuf};
+use std::{fs, io};
+
+pub struct MarkdownBlogPostRepository {
+    content_dir: PathBuf,
+}
+
+impl MarkdownBlogPostRepository {
+    pub fn new(content_dir: PathBuf) -> Self {
+        Self { content_dir }
+    }
+}
+
+impl PubishedRepository<BlogPost, PostSummary> for MarkdownBlogPostRepository {
+    fn create(&self, slug: &str) -> Result<(), RepositoryError> {
+        create_entry(&self.content_dir, slug, |suffix| {
+            format!(
+                "---\nslug: {slug}\ntitle: \"\"\ntags: []\nimage_url: null\n{suffix}---\n\nadd content here\n"
+            )
+        })
+    }
+    fn update_status(&self, slug: &str) -> Result<(), RepositoryError> {
+        update_status_entry::<BlogPost>(&self.content_dir, slug)
+    }
+    fn get_published(&self, slug: &str) -> Result<BlogPost, RepositoryError> {
+        let (mut post, body) = get_published_entry::<BlogPost>(&self.content_dir, slug)?;
+        post.content = body;
+        Ok(post)
+    }
+    fn list_published(&self, page: u16, size: u16) -> Result<Vec<PostSummary>, RepositoryError> {
+        list_published_entries::<PostSummary>(&self.content_dir, page, size)
+    }
+}
+
+pub struct MarkdownProjectRepository {
+    content_dir: PathBuf,
+}
+
+impl MarkdownProjectRepository {
+    pub fn new(content_dir: PathBuf) -> Self {
+        Self { content_dir }
+    }
+}
+
+impl PubishedRepository<Project, Project> for MarkdownProjectRepository {
+    fn create(&self, slug: &str) -> Result<(), RepositoryError> {
+        create_entry(&self.content_dir, slug, |suffix| {
+            format!(
+                "---\nslug: {slug}\ntitle: \"\"\ndescription: \"\"\nlink: \"\"\nimage_url: null\n{suffix}---\n"
+            )
+        })
+    }
+    fn update_status(&self, slug: &str) -> Result<(), RepositoryError> {
+        update_status_entry::<Project>(&self.content_dir, slug)
+    }
+    fn get_published(&self, slug: &str) -> Result<Project, RepositoryError> {
+        let (project, _body) = get_published_entry::<Project>(&self.content_dir, slug)?;
+        Ok(project)
+    }
+    fn list_published(&self, page: u16, size: u16) -> Result<Vec<Project>, RepositoryError> {
+        list_published_entries::<Project>(&self.content_dir, page, size)
+    }
+}
+
+fn create_entry<F>(content_dir: &Path, slug: &str, build_content: F) -> Result<(), RepositoryError>
+where
+    F: FnOnce(&str) -> String,
+{
+    match find_path_by_slug(content_dir, slug) {
+        Ok(_) => return Err(RepositoryError::AlreadyExists(slug.to_string())),
+        Err(RepositoryError::NotFound(_)) => {}
+        Err(e) => return Err(e),
+    }
+
+    let index = next_index(content_dir)?;
+    let path = build_entry_path(content_dir, slug, index);
+    let created_at = Utc::now().to_rfc3339();
+
+    let suffix = format!("created_at: {created_at}\nis_published: false\n");
+    let content = build_content(&suffix);
+
+    write_file(&path, &content)
+}
+
+fn update_status_entry<T>(content_dir: &Path, slug: &str) -> Result<(), RepositoryError>
+where
+    T: serde::de::DeserializeOwned + serde::Serialize + HasPublishStatus,
+{
+    let path = find_path_by_slug(content_dir, slug)?;
+    let raw = read_file(&path)?;
+    let (metadata, body) = parse_metadata(&raw, &path)?;
+    let mut item: T = deserialize(metadata, &path)?;
+
+    let now = Utc::now();
+    let status = item.status_mut();
+    status.updated_at = Some(now);
+
+    if status.is_published && status.published_at.is_none() {
+        status.published_at = Some(now);
+    } else if !status.is_published {
+        status.published_at = None;
+    }
+
+    let new_metadata = serialize(&item)?;
+    let output = format!("---\n{new_metadata}---\n{body}");
+    write_file(&path, &output)
+}
+
+fn get_published_entry<T>(content_dir: &Path, slug: &str) -> Result<(T, String), RepositoryError>
+where
+    T: serde::de::DeserializeOwned + HasPublishStatus,
+{
+    let path = find_path_by_slug(content_dir, slug)?;
+    let raw = read_file(&path)?;
+    let (metadata, body) = parse_metadata(&raw, &path)?;
+    let item: T = deserialize(metadata, &path)?;
+
+    if !item.status().is_published {
+        return Err(RepositoryError::NotFound(slug.to_string()));
+    }
+
+    Ok((item, body.to_string()))
+}
+
+fn list_published_entries<T>(
+    content_dir: &Path,
+    page: u16,
+    size: u16,
+) -> Result<Vec<T>, RepositoryError>
+where
+    T: serde::de::DeserializeOwned + HasPublishStatus,
+{
+    let start = (page - 1) * size;
+    let names = read_sorted_entries(content_dir)?;
+    let mut results: Vec<T> = Vec::new();
+
+    for i in start as usize..names.len() {
+        let path = content_dir.join(&names[i]);
+        let raw = read_file(&path)?;
+        let (metadata, _body) = parse_metadata(&raw, &path)?;
+        let item: T = deserialize(metadata, &path)?;
+
+        if item.status().is_published {
+            results.push(item);
+            if results.len() >= size as usize {
+                break;
+            }
+        }
+    }
+
+    Ok(results)
+}
+
+trait HasPublishStatus {
+    fn status(&self) -> &PublishStatus;
+    fn status_mut(&mut self) -> &mut PublishStatus;
+}
+
+impl HasPublishStatus for BlogPost {
+    fn status(&self) -> &PublishStatus {
+        &self.status
+    }
+    fn status_mut(&mut self) -> &mut PublishStatus {
+        &mut self.status
+    }
+}
+
+impl HasPublishStatus for Project {
+    fn status(&self) -> &PublishStatus {
+        &self.status
+    }
+    fn status_mut(&mut self) -> &mut PublishStatus {
+        &mut self.status
+    }
+}
+
+impl HasPublishStatus for PostSummary {
+    fn status(&self) -> &PublishStatus {
+        &self.status
+    }
+    fn status_mut(&mut self) -> &mut PublishStatus {
+        &mut self.status
+    }
+}
+
+fn read_file(path: &Path) -> Result<String, RepositoryError> {
+    fs::read_to_string(path).map_err(|err| {
+        RepositoryError::InOut(io::Error::new(
+            err.kind(),
+            format!("failed to read {}: {err}", path.display()),
+        ))
+    })
+}
+
+fn write_file(path: &Path, content: &str) -> Result<(), RepositoryError> {
+    fs::write(path, content).map_err(|err| {
+        RepositoryError::InOut(io::Error::new(
+            err.kind(),
+            format!("failed to write {}: {err}", path.display()),
+        ))
+    })
+}
+
+fn parse_metadata<'a>(raw: &'a str, path: &Path) -> Result<(&'a str, &'a str), RepositoryError> {
+    raw.strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("---\n"))
+        .ok_or_else(|| {
+            RepositoryError::InOut(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("invalid metadata in {}", path.display()),
+            ))
+        })
+}
+
+fn deserialize<T: serde::de::DeserializeOwned>(
+    data: &str,
+    path: &Path,
+) -> Result<T, RepositoryError> {
+    yaml_serde::from_str(data).map_err(|err| {
+        RepositoryError::InOut(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("failed to parse data in {}: {err}", path.display()),
+        ))
+    })
+}
+
+fn serialize<T: serde::Serialize>(value: &T) -> Result<String, RepositoryError> {
+    yaml_serde::to_string(value).map_err(|err| {
+        RepositoryError::InOut(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("failed to serialize data: {err}"),
+        ))
+    })
+}
+
+fn next_index(content_dir: &Path) -> Result<u16, RepositoryError> {
+    let names = read_sorted_entries(content_dir)?;
+
+    match names.last() {
+        Some(name) => {
+            let (index, _) = parse_filename(name)?;
+            index.checked_add(1).ok_or_else(|| {
+                RepositoryError::InOut(io::Error::new(
+                    io::ErrorKind::Other,
+                    "index overflow: maximum entries reached",
+                ))
+            })
+        }
+        None => Ok(1),
+    }
+}
+
+fn build_entry_path(content_dir: &Path, slug: &str, index: u16) -> PathBuf {
+    content_dir.join(format!("{:04}_{}.md", index, slug))
+}
+
+fn parse_filename(filename: &str) -> Result<(u16, &str), RepositoryError> {
+    let (index_str, slug) = filename
+        .strip_suffix(".md")
+        .and_then(|name| name.split_once('_'))
+        .ok_or_else(|| {
+            RepositoryError::InOut(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("invalid filename format: {filename}"),
+            ))
+        })?;
+    let index = index_str.parse::<u16>().map_err(|_| {
+        RepositoryError::InOut(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("invalid index in filename: {filename}"),
+        ))
+    })?;
+
+    Ok((index, slug))
+}
+
+fn find_path_by_slug(content_dir: &Path, slug: &str) -> Result<PathBuf, RepositoryError> {
+    let names = read_sorted_entries(content_dir)?;
+
+    names
+        .iter()
+        .find(|name| name.contains(slug))
+        .map(|name| content_dir.join(name))
+        .ok_or_else(|| RepositoryError::NotFound(slug.to_string()))
+}
+
+fn read_sorted_entries(content_dir: &Path) -> Result<Vec<String>, RepositoryError> {
+    let entries = fs::read_dir(content_dir).map_err(|e| {
+        RepositoryError::InOut(io::Error::new(
+            e.kind(),
+            format!("failed to read {}: {e}", content_dir.display()),
+        ))
+    })?;
+
+    let mut names: Vec<String> = Vec::new();
+
+    for result in entries {
+        let entry = result.map_err(|e| {
+            RepositoryError::InOut(io::Error::new(
+                e.kind(),
+                format!("failed to read entry: {e}"),
+            ))
+        })?;
+
+        let name = entry.file_name().into_string().map_err(|os_str| {
+            RepositoryError::InOut(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("non-UTF8 filename: {os_str:?}"),
+            ))
+        })?;
+
+        names.push(name);
+    }
+
+    names.sort();
+    Ok(names)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_filename_cases() {
+        let cases: Vec<(&str, Result<(u16, &str), &str>)> = vec![
+            // valid index and slug
+            ("001_my-post.md", Ok((1, "my-post"))),
+            // index is greater than u16
+            ("65536_my-post.md", Err("InOut")),
+            // index is NaN
+            ("nan_hello.md", Err("InOut")),
+            // index is missing
+            ("invalid", Err("InOut")),
+            // no underscore
+            ("002-underscore.md", Err("InOut")),
+        ];
+
+        for (input, expected) in cases {
+            let result = parse_filename(input);
+            match expected {
+                Ok(val) => assert_eq!(result.unwrap(), val, "failed for: {input}"),
+                Err(variant) => {
+                    let err = result.unwrap_err();
+                    let matches = match (variant, &err) {
+                        ("InOut", RepositoryError::InOut(_)) => true,
+                        _ => false,
+                    };
+                    assert!(matches, "expected {variant} for {input}, got {err:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn parse_metadata_cases() {
+        let path = Path::new("test.md");
+
+        let cases: Vec<(&str, Result<(&str, &str), &str>)> = vec![
+            // valid: metadata and body
+            (
+                "---\ntitle: hello\n---\nbody content",
+                Ok(("title: hello\n", "body content")),
+            ),
+            // valid: metadata with empty body
+            ("---\nkey: val\n---\n", Ok(("key: val\n", ""))),
+            // invalid: no frontmatter delimiters
+            ("no frontmatter", Err("InOut")),
+            // invalid: missing closing delimiter
+            ("---\nmissing closing", Err("InOut")),
+            // invalid: empty string
+            ("", Err("InOut")),
+        ];
+
+        for (input, expected) in cases {
+            let result = parse_metadata(input, path);
+            match expected {
+                Ok(val) => assert_eq!(result.unwrap(), val, "failed for: {input}"),
+                Err(variant) => {
+                    let err = result.unwrap_err();
+                    let matches = match (variant, &err) {
+                        ("InOut", RepositoryError::InOut(_)) => true,
+                        _ => false,
+                    };
+                    assert!(matches, "expected {variant} for {input}, got {err:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn build_entry_path_cases() {
+        let cases: Vec<((&str, &str, u16), &str)> = vec![
+            // standard directory, filename, and index
+            (
+                ("content/blog", "my-post", 1),
+                "content/blog/0001_my-post.md",
+            ),
+            // index is 0
+            (("content/blog", "hello", 0), "content/blog/0000_hello.md"),
+        ];
+
+        for ((dir, slug, index), expected) in cases {
+            assert_eq!(
+                build_entry_path(Path::new(dir), slug, index),
+                PathBuf::from(expected),
+                "failed for: {dir}, {slug}, {index}"
+            );
+        }
+    }
+}

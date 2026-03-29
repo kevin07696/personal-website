@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | Blog{% endblock %}
+
+{% block head %}
+<style>
+    .post-header {
+        margin-bottom: 2rem;
+        padding-bottom: 1.5rem;
+        border-bottom: 1px solid #e5e5e5;
+    }
+
+    .post-header h1 {
+        font-size: 2rem;
+        margin-bottom: 0.75rem;
+        line-height: 1.3;
+    }
+
+    .post-tags {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
+    .post-tags span {
+        background: #e5e7eb;
+        color: #374151;
+        padding: 0.2rem 0.6rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+    }
+
+    .post-hero {
+        width: 100%;
+        max-height: 400px;
+        object-fit: cover;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+    }
+
+    .post-content h2 {
+        margin-top: 2rem;
+        margin-bottom: 0.5rem;
+        font-size: 1.4rem;
+    }
+
+    .post-content h3 {
+        margin-top: 1.5rem;
+        margin-bottom: 0.5rem;
+        font-size: 1.2rem;
+    }
+
+    .post-content p {
+        margin-bottom: 1rem;
+    }
+
+    .post-content code {
+        background: #f3f4f6;
+        padding: 0.15rem 0.4rem;
+        border-radius: 3px;
+        font-size: 0.9em;
+    }
+
+    .post-content pre {
+        background: #1e1e1e;
+        color: #d4d4d4;
+        padding: 1rem;
+        border-radius: 6px;
+        overflow-x: auto;
+        margin-bottom: 1rem;
+    }
+
+    .post-content pre code {
+        background: none;
+        padding: 0;
+        color: inherit;
+    }
+
+    .post-content ul, .post-content ol {
+        margin-bottom: 1rem;
+        padding-left: 1.5rem;
+    }
+
+    .post-content blockquote {
+        border-left: 3px solid #d1d5db;
+        padding-left: 1rem;
+        color: #6b7280;
+        margin-bottom: 1rem;
+    }
+
+    .back-link {
+        display: inline-block;
+        margin-bottom: 1.5rem;
+        color: #6b7280;
+        font-size: 0.9rem;
+    }
+
+    .back-link:hover {
+        color: #1a1a1a;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<a class="back-link" href="/blog/list?page=1&size=10">&larr; Back to posts</a>
+
+<article>
+    <div class="post-header">
+        <h1>{{ title }}</h1>
+        {% if !tags.is_empty() %}
+        <div class="post-tags">
+            {% for tag in tags %}
+            <span>{{ tag }}</span>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    {% match image_url %}
+        {% when Some with (url) %}
+            <img class="post-hero" src="{{ url }}" alt="{{ title }}">
+        {% when None %}
+    {% endmatch %}
+
+    <div class="post-content">
+        {{ content|safe }}
+    </div>
+</article>
+{% endblock %}
