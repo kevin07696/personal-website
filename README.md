@@ -125,7 +125,9 @@ woodpecker-cli exec .woodpecker.yml
 Or manually:
 
 ```bash
-docker build -t us-east1-docker.pkg.dev/portfolio-page-491701/cloud-run-source-deploy/portfolio:latest .
-docker push us-east1-docker.pkg.dev/portfolio-page-491701/cloud-run-source-deploy/portfolio:latest
-gcloud run deploy portfolio --image us-east1-docker.pkg.dev/portfolio-page-491701/cloud-run-source-deploy/portfolio:latest --region us-east1 --allow-unauthenticated
+IMAGE=<region>-docker.pkg.dev/<project-id>/<repo>/portfolio:latest
+
+docker build -t $IMAGE .
+docker push $IMAGE
+gcloud run deploy portfolio --image $IMAGE --region <region> --allow-unauthenticated
 ```
