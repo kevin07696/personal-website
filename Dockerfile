@@ -1,15 +1,17 @@
 FROM rust:latest AS builder
 
 WORKDIR /app
+
+# Cache dependency build — only rebuilds when Cargo.toml/Cargo.lock change
 COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo "fn main(){}" > src/main.rs && cargo build --release && rm -rf src
+
+# Build actual source — only this layer rebuilds on code changes
 COPY src/ src/
 COPY templates/ templates/
+RUN touch src/main.rs && cargo build --release
 
-RUN cargo build --release
-
-FROM debian:bookworm-slim
-
-RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
+FROM gcr.io/distroless/cc-debian12
 
 WORKDIR /app
 COPY --from=builder /app/target/release/portfolio .
