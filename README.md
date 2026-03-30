@@ -102,10 +102,16 @@ static/
   images/       # Static assets served at /static/
   resume.pdf
 templates/
-  base.html     # Global shell (nav, fonts, dark/light mode)
-  list.html     # Shared list layout (extends base)
-  detail.html   # Shared article layout (extends base)
-  profile.html  # Home page with hero + recent content
+  base.html           # Global shell (nav, fonts, dark/light mode)
+  list.html           # Shared list layout (extends base)
+  detail.html         # Shared article layout (extends base)
+  profile.html        # Home page with hero + recent content
+  blog_list.html      # Blog listing with tag filter (extends list)
+  blog_post.html      # Blog detail with tags (extends detail)
+  project_list.html   # Project listing with tag filter (extends list)
+  project.html        # Project detail (extends detail)
+  _blog_items.html    # Blog list item fragment (included/streamed)
+  _project_items.html # Project list item fragment (included/streamed)
 ```
 
 ## Deploy
