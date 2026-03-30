@@ -67,14 +67,14 @@ Detailed writeup in markdown below the frontmatter.
 
 ### Publishing
 
-Toggle publish status:
+Toggle publish status and update timestamps (`published_at`, `updated_at`):
 
 ```bash
 cargo run -- update blogpost my-post-slug
 cargo run -- update project my-project-slug
 ```
 
-Or edit `is_published: true` directly in the frontmatter.
+This flips `is_published`, sets `updated_at` to now, and sets `published_at` on first publish. Use this instead of editing the frontmatter directly so timestamps stay accurate.
 
 ## Why markdown instead of a database
 
