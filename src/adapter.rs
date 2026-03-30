@@ -1,7 +1,8 @@
 use chrono::Utc;
 
-use crate::domain::{BlogPost, PostSummary, Project, PublishStatus};
-use crate::port::{PubishedRepository, RepositoryError};
+use crate::domain::{BlogPost, HasPublishStatus, PostSummary, Project};
+use crate::port::{ContentWriter, PublishedReader, RepositoryError};
+use crate::service::markdown_to_preview;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
@@ -15,7 +16,50 @@ impl MarkdownBlogPostRepository {
     }
 }
 
-impl PubishedRepository<BlogPost, PostSummary> for MarkdownBlogPostRepository {
+impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
+    fn get_published(&self, slug: &str) -> Result<BlogPost, RepositoryError> {
+        let (mut post, body) = get_published_entry::<BlogPost>(&self.content_dir, slug)?;
+        post.content = body;
+        Ok(post)
+    }
+    fn list_published(&self, page: u16, size: u16, tag: Option<&str>) -> Result<Vec<PostSummary>, RepositoryError> {
+        let page = page.max(1);
+        let size = size.max(1);
+        let skip = ((page - 1) * size) as usize;
+        let names = read_sorted_entries(&self.content_dir)?;
+        let mut results: Vec<PostSummary> = Vec::new();
+        let mut matched_count: usize = 0;
+
+        for name in &names {
+            let path = self.content_dir.join(name);
+            let raw = read_file(&path)?;
+            let (metadata, body) = parse_metadata(&raw, &path)?;
+            let item: PostSummary = deserialize(metadata, &path)?;
+
+            if !item.status().is_published {
+                continue;
+            }
+            if let Some(t) = tag {
+                if !item.tags.iter().any(|x| x == t) {
+                    continue;
+                }
+            }
+            if matched_count >= skip {
+                let mut item = item;
+                item.preview = markdown_to_preview(body, 160);
+                results.push(item);
+                if results.len() >= size as usize {
+                    break;
+                }
+            }
+            matched_count += 1;
+        }
+
+        Ok(results)
+    }
+}
+
+impl ContentWriter for MarkdownBlogPostRepository {
     fn create(&self, slug: &str) -> Result<(), RepositoryError> {
         create_entry(&self.content_dir, slug, |suffix| {
             format!(
@@ -25,14 +69,6 @@ impl PubishedRepository<BlogPost, PostSummary> for MarkdownBlogPostRepository {
     }
     fn update_status(&self, slug: &str) -> Result<(), RepositoryError> {
         update_status_entry::<BlogPost>(&self.content_dir, slug)
-    }
-    fn get_published(&self, slug: &str) -> Result<BlogPost, RepositoryError> {
-        let (mut post, body) = get_published_entry::<BlogPost>(&self.content_dir, slug)?;
-        post.content = body;
-        Ok(post)
-    }
-    fn list_published(&self, page: u16, size: u16) -> Result<Vec<PostSummary>, RepositoryError> {
-        list_published_entries::<PostSummary>(&self.content_dir, page, size)
     }
 }
 
@@ -46,23 +82,57 @@ impl MarkdownProjectRepository {
     }
 }
 
-impl PubishedRepository<Project, Project> for MarkdownProjectRepository {
+impl PublishedReader<Project, Project> for MarkdownProjectRepository {
+    fn get_published(&self, slug: &str) -> Result<Project, RepositoryError> {
+        let (mut project, body) = get_published_entry::<Project>(&self.content_dir, slug)?;
+        project.content = body;
+        Ok(project)
+    }
+    fn list_published(&self, page: u16, size: u16, tag: Option<&str>) -> Result<Vec<Project>, RepositoryError> {
+        let page = page.max(1);
+        let size = size.max(1);
+        let skip = ((page - 1) * size) as usize;
+        let names = read_sorted_entries(&self.content_dir)?;
+        let mut results: Vec<Project> = Vec::new();
+        let mut matched_count: usize = 0;
+
+        for name in &names {
+            let path = self.content_dir.join(name);
+            let raw = read_file(&path)?;
+            let (metadata, _body) = parse_metadata(&raw, &path)?;
+            let item: Project = deserialize(metadata, &path)?;
+
+            if !item.status().is_published {
+                continue;
+            }
+            if let Some(t) = tag {
+                if !item.tags.iter().any(|x| x == t) {
+                    continue;
+                }
+            }
+            if matched_count >= skip {
+                results.push(item);
+                if results.len() >= size as usize {
+                    break;
+                }
+            }
+            matched_count += 1;
+        }
+
+        Ok(results)
+    }
+}
+
+impl ContentWriter for MarkdownProjectRepository {
     fn create(&self, slug: &str) -> Result<(), RepositoryError> {
         create_entry(&self.content_dir, slug, |suffix| {
             format!(
-                "---\nslug: {slug}\ntitle: \"\"\ndescription: \"\"\nlink: \"\"\nimage_url: null\n{suffix}---\n"
+                "---\nslug: {slug}\ntitle: \"\"\ndescription: \"\"\nlink: \"\"\ntags: []\nimage_url: null\n{suffix}---\n"
             )
         })
     }
     fn update_status(&self, slug: &str) -> Result<(), RepositoryError> {
         update_status_entry::<Project>(&self.content_dir, slug)
-    }
-    fn get_published(&self, slug: &str) -> Result<Project, RepositoryError> {
-        let (project, _body) = get_published_entry::<Project>(&self.content_dir, slug)?;
-        Ok(project)
-    }
-    fn list_published(&self, page: u16, size: u16) -> Result<Vec<Project>, RepositoryError> {
-        list_published_entries::<Project>(&self.content_dir, page, size)
     }
 }
 
@@ -97,11 +167,12 @@ where
 
     let now = Utc::now();
     let status = item.status_mut();
+    status.is_published = !status.is_published;
     status.updated_at = Some(now);
 
-    if status.is_published && status.published_at.is_none() {
+    if status.is_published {
         status.published_at = Some(now);
-    } else if !status.is_published {
+    } else {
         status.published_at = None;
     }
 
@@ -126,66 +197,7 @@ where
     Ok((item, body.to_string()))
 }
 
-fn list_published_entries<T>(
-    content_dir: &Path,
-    page: u16,
-    size: u16,
-) -> Result<Vec<T>, RepositoryError>
-where
-    T: serde::de::DeserializeOwned + HasPublishStatus,
-{
-    let start = (page - 1) * size;
-    let names = read_sorted_entries(content_dir)?;
-    let mut results: Vec<T> = Vec::new();
 
-    for i in start as usize..names.len() {
-        let path = content_dir.join(&names[i]);
-        let raw = read_file(&path)?;
-        let (metadata, _body) = parse_metadata(&raw, &path)?;
-        let item: T = deserialize(metadata, &path)?;
-
-        if item.status().is_published {
-            results.push(item);
-            if results.len() >= size as usize {
-                break;
-            }
-        }
-    }
-
-    Ok(results)
-}
-
-trait HasPublishStatus {
-    fn status(&self) -> &PublishStatus;
-    fn status_mut(&mut self) -> &mut PublishStatus;
-}
-
-impl HasPublishStatus for BlogPost {
-    fn status(&self) -> &PublishStatus {
-        &self.status
-    }
-    fn status_mut(&mut self) -> &mut PublishStatus {
-        &mut self.status
-    }
-}
-
-impl HasPublishStatus for Project {
-    fn status(&self) -> &PublishStatus {
-        &self.status
-    }
-    fn status_mut(&mut self) -> &mut PublishStatus {
-        &mut self.status
-    }
-}
-
-impl HasPublishStatus for PostSummary {
-    fn status(&self) -> &PublishStatus {
-        &self.status
-    }
-    fn status_mut(&mut self) -> &mut PublishStatus {
-        &mut self.status
-    }
-}
 
 fn read_file(path: &Path) -> Result<String, RepositoryError> {
     fs::read_to_string(path).map_err(|err| {
@@ -283,7 +295,12 @@ fn find_path_by_slug(content_dir: &Path, slug: &str) -> Result<PathBuf, Reposito
 
     names
         .iter()
-        .find(|name| name.contains(slug))
+        .find(|name| {
+            name.strip_suffix(".md")
+                .and_then(|s| s.split_once('_'))
+                .map(|(_, s)| s == slug)
+                .unwrap_or(false)
+        })
         .map(|name| content_dir.join(name))
         .ok_or_else(|| RepositoryError::NotFound(slug.to_string()))
 }

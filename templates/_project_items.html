@@ -1,0 +1,16 @@
+{% for project in projects %}
+<li class="list-item">
+    <a href="/projects/{{ project.slug }}">
+        <h2>{{ project.title }}</h2>
+        {% if !project.description.is_empty() %}
+            <p>{{ project.description }}</p>
+        {% endif %}
+        <span class="read-more">Read more &rarr;</span>
+        {% if !project.tags.is_empty() %}
+        <div class="list-tags">
+            {% for tag in project.tags %}<span>{{ tag }}</span>{% endfor %}
+        </div>
+        {% endif %}
+    </a>
+</li>
+{% endfor %}

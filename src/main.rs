@@ -10,9 +10,8 @@ use std::sync::Arc;
 
 use adapter::{MarkdownBlogPostRepository, MarkdownProjectRepository};
 use clap::{Parser, Subcommand};
-use handler::{AppState, handle_create_blogpost, handle_create_project};
-
-use crate::handler::{handle_update_blogpost_status, handle_update_project_status};
+use handler::AppState;
+use port::ContentWriter;
 
 #[derive(Parser)]
 struct Cli {
@@ -54,20 +53,32 @@ enum ContentType {
 async fn main() {
     let cli = Cli::parse();
 
+    let blog_repo = MarkdownBlogPostRepository::new(PathBuf::from("content/blog"));
+    let project_repo = MarkdownProjectRepository::new(PathBuf::from("content/projects"));
+
     match cli.command {
         Some(Commands::Create { content }) => match content {
-            ContentType::Blogpost { slug } => handle_create_blogpost(&slug),
-            ContentType::Project { slug } => handle_create_project(&slug),
+            ContentType::Blogpost { slug } => match blog_repo.create(&slug) {
+                Ok(()) => println!("Created blog post: content/blog/*_{slug}.md"),
+                Err(e) => eprintln!("Error: {e}"),
+            },
+            ContentType::Project { slug } => match project_repo.create(&slug) {
+                Ok(()) => println!("Created project: content/projects/*_{slug}.md"),
+                Err(e) => eprintln!("Error: {e}"),
+            },
         },
         Some(Commands::Update { content }) => match content {
-            ContentType::Blogpost { slug } => handle_update_blogpost_status(&slug),
-            ContentType::Project { slug } => handle_update_project_status(&slug),
+            ContentType::Blogpost { slug } => match blog_repo.update_status(&slug) {
+                Ok(()) => println!("Updated blogpost status: content/blog/*_{slug}.md"),
+                Err(e) => eprintln!("Error: {e}"),
+            },
+            ContentType::Project { slug } => match project_repo.update_status(&slug) {
+                Ok(()) => println!("Updated project status: content/projects/*_{slug}.md"),
+                Err(e) => eprintln!("Error: {e}"),
+            },
         },
         None => {
             let port = cli.port;
-            let blog_repo = MarkdownBlogPostRepository::new(PathBuf::from("content/blog"));
-            let project_repo = MarkdownProjectRepository::new(PathBuf::from("content/projects"));
-
             let state = Arc::new(AppState {
                 blog_repo: Box::new(blog_repo),
                 project_repo: Box::new(project_repo),

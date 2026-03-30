@@ -3,64 +3,365 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Portfolio{% endblock %}</title>
+    <title>{% block title %}Kevin Lam{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/intersect@3.x.x/dist/cdn.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        :root {
+            --bg:         #f6f1e9;
+            --bg-hover:   #eee9df;
+            --border:     #ddd7cb;
+            --text:       #3b3832;
+            --text-mid:   #5c5850;
+            --text-light: #7d786e;
+            --heading:    #1a1815;
+            --green:      #2d5a3d;
+            --link:       #2d5a3d;
+            --link-hover: #1c3d28;
+            --tag-bg:     #e6e0d4;
+            --tag-text:   #555047;
+            --pre-bg:     #1a1815;
+            --pre-text:   #d5cfc3;
+            --sans:       'IBM Plex Sans', Helvetica, Arial, sans-serif;
+            --serif:      'Crimson Pro', Georgia, serif;
+            --mono:       'JetBrains Mono', monospace;
+            --ease:       cubic-bezier(0.22, 0.61, 0.36, 1);
         }
+
+        @media (prefers-color-scheme: dark) {
+            :root:not([data-theme="light"]) {
+                --bg:         #131210;
+                --bg-hover:   #1c1a16;
+                --border:     #2d2a24;
+                --text:       #b5b0a4;
+                --text-mid:   #9a9588;
+                --text-light: #6e6a60;
+                --heading:    #eae5da;
+                --green:      #6db87e;
+                --link:       #6db87e;
+                --link-hover: #8dd49c;
+                --tag-bg:     #242118;
+                --tag-text:   #9a9588;
+                --pre-bg:     #0a0908;
+                --pre-text:   #b5b0a4;
+            }
+        }
+
+        [data-theme="dark"] {
+            --bg:         #131210;
+            --bg-hover:   #1c1a16;
+            --border:     #2d2a24;
+            --text:       #b5b0a4;
+            --text-mid:   #9a9588;
+            --text-light: #6e6a60;
+            --heading:    #eae5da;
+            --green:      #6db87e;
+            --link:       #6db87e;
+            --link-hover: #8dd49c;
+            --tag-bg:     #242118;
+            --tag-text:   #9a9588;
+            --pre-bg:     #0a0908;
+            --pre-text:   #b5b0a4;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: var(--sans);
+            font-weight: 400;
+            font-size: 1rem;
             line-height: 1.6;
-            color: #1a1a1a;
-            background: #fafafa;
+            color: var(--text);
+            background: var(--bg);
+            -webkit-font-smoothing: antialiased;
+            transition: background 0.3s, color 0.3s;
         }
 
+        /* ── Nav — editorial, quiet ─────────── */
         nav {
-            background: #1a1a1a;
-            padding: 1rem 2rem;
+            padding: 1.25rem 2rem;
+            display: flex;
+            align-items: baseline;
+            gap: 1.5rem;
+            animation: fadeIn 0.5s var(--ease) both;
         }
 
-        nav a {
-            color: #e0e0e0;
+        .nav-name {
+            font-weight: 400;
+            font-size: 1.15rem;
+            color: var(--heading);
             text-decoration: none;
-            margin-right: 1.5rem;
-            font-size: 0.9rem;
-            letter-spacing: 0.02em;
+            letter-spacing: -0.03em;
+            margin-right: auto;
         }
 
-        nav a:hover {
-            color: #fff;
+        .nav-name:hover { opacity: 0.6; }
+
+        .nav-links {
+            display: flex;
+            gap: 1.25rem;
+            align-items: baseline;
         }
 
+        .nav-links a {
+            color: var(--text-mid);
+            text-decoration: none;
+            font-size: 0.95rem;
+            font-weight: 400;
+            transition: color 0.15s;
+        }
+
+        .nav-links a:hover { color: var(--heading); }
+        .nav-links a.active { color: var(--heading); }
+
+        .theme-toggle {
+            background: none;
+            border: none;
+            color: var(--text-light);
+            font-size: 1rem;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+            transition: color 0.15s;
+        }
+
+        .theme-toggle:hover { color: var(--heading); }
+
+        /* ── Main ───────────────────────────── */
         main {
-            max-width: 720px;
-            margin: 2rem auto;
-            padding: 0 1.5rem;
+            padding: 0 2rem 3rem;
+            animation: fadeUp 0.5s var(--ease) 0.05s both;
         }
 
-        a {
-            color: #2563eb;
+        a { color: var(--link); text-decoration: none; }
+        a:hover { color: var(--link-hover); }
+
+        .back-link {
+            display: inline-block;
+            margin-bottom: 1rem;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+
+        .back-link:hover { color: var(--text); }
+
+        /* ── Article prose ──────────────────── */
+        .post-content {
+            font-family: var(--serif);
+            font-size: 1.2rem;
+            line-height: 1.9;
+            max-width: 680px;
+            color: var(--text);
+        }
+
+        .post-content h2 {
+            font-family: var(--sans);
+            font-size: 1.1rem;
+            font-weight: 400;
+            color: var(--heading);
+            margin: 2rem 0 0.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .post-content h3 {
+            font-family: var(--sans);
+            font-size: 1rem;
+            font-weight: 400;
+            color: var(--heading);
+            margin: 1.5rem 0 0.4rem;
+        }
+
+        .post-content p { margin-bottom: 1rem; }
+        .post-content strong { color: var(--heading); font-weight: 500; }
+
+        .post-content code {
+            font-family: var(--mono);
+            font-size: 0.88em;
+            background: var(--tag-bg);
+            padding: 0.12rem 0.3rem;
+            border-radius: 3px;
+        }
+
+        .post-content pre {
+            background: var(--pre-bg);
+            color: var(--pre-text);
+            padding: 1rem 1.15rem;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin-bottom: 1rem;
+            font-family: var(--mono);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .post-content pre code {
+            background: none; padding: 0; color: inherit; font-size: inherit;
+        }
+
+        .post-content ul, .post-content ol {
+            margin-bottom: 1rem;
+            padding-left: 1.25rem;
+        }
+
+        .post-content li { margin-bottom: 0.3rem; }
+        .post-content li strong { color: var(--heading); }
+
+        .post-content blockquote {
+            border-left: 2px solid var(--green);
+            padding-left: 1rem;
+            color: var(--text-mid);
+            margin-bottom: 1rem;
+            font-style: italic;
+        }
+
+        .empty-state {
+            padding: 3rem 0;
+            color: var(--text-light);
+            font-size: 1rem;
+        }
+
+        /* ── List items ─────────────────────── */
+        .list-item a {
+            display: block;
+            color: inherit;
             text-decoration: none;
+            padding: 1.25rem 0;
         }
 
-        a:hover {
-            text-decoration: underline;
+        .list-item h2 {
+            font-size: 1.2rem;
+            font-weight: 400;
+            color: var(--heading);
+            line-height: 1.3;
+            margin-bottom: 0.3rem;
+        }
+
+        .list-item a:hover h2 { color: var(--green); }
+
+        .list-item p {
+            font-family: var(--serif);
+            color: var(--text-mid);
+            font-size: 1rem;
+            line-height: 1.6;
+            margin: 0 0 0.3rem;
+        }
+
+        .list-item .read-more {
+            font-family: var(--sans);
+            font-size: 0.88rem;
+            color: var(--text-light);
+        }
+
+        .list-item a:hover .read-more { color: var(--green); }
+
+        .list-tags {
+            display: flex;
+            gap: 0.35rem;
+            flex-wrap: wrap;
+            margin-top: 0.3rem;
+        }
+
+        .list-tags span {
+            background: var(--tag-bg);
+            color: var(--tag-text);
+            padding: 0.1rem 0.4rem;
+            border-radius: 3px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        .tag-filter {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+
+        .tag-filter button {
+            font-family: var(--sans);
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--text-mid);
+            padding: 0.2rem 0.6rem;
+            border-radius: 3px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: color 0.15s, border-color 0.15s, background 0.15s;
+        }
+
+        .tag-filter button:hover {
+            color: var(--heading);
+            border-color: var(--heading);
+        }
+
+        .tag-filter button.active {
+            color: var(--bg);
+            background: var(--heading);
+            border-color: var(--heading);
+        }
+
+        .scroll-end {
+            text-align: center;
+            padding: 1rem 0;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        [x-cloak] { display: none !important; }
+
+        @media (max-width: 600px) {
+            nav { padding: 1rem 1rem; gap: 1rem; }
+            .nav-links { gap: 0.75rem; }
+            main { padding: 0 1rem 2rem; }
         }
     </style>
     {% block head %}{% endblock %}
 </head>
 <body>
     <nav>
-        <a href="/">Home</a>
-        <a href="/blog/list?page=1&size=10">Blog</a>
-        <a href="/projects/list?page=1&size=10">Projects</a>
-        <a href="/resume">Resume</a>
+        <a class="nav-name" href="/">Kevin Lam</a>
+        <div class="nav-links">
+            <a href="/blog/list">Blog</a>
+            <a href="/projects/list">Projects</a>
+            <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
+                <span id="theme-icon">&#9790;</span>
+            </button>
+        </div>
     </nav>
     <main>
         {% block content %}{% endblock %}
     </main>
+    <script>
+        function getTheme(){return localStorage.getItem('theme')||'auto'}
+        function applyTheme(t){
+            if(t==='auto')document.documentElement.removeAttribute('data-theme');
+            else document.documentElement.setAttribute('data-theme',t);
+            var i=document.getElementById('theme-icon');
+            if(i){var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);i.textContent=d?'\u2600':'\u263E'}
+        }
+        function toggleTheme(){
+            var c=getTheme();
+            var d=c==='dark'||(c==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);
+            var n=d?'light':'dark';
+            localStorage.setItem('theme',n);applyTheme(n);
+        }
+        applyTheme(getTheme());
+        document.querySelectorAll('.nav-links a[href]').forEach(function(a){
+            if(location.pathname.startsWith(a.getAttribute('href')))a.classList.add('active');
+        });
+    </script>
 </body>
 </html>

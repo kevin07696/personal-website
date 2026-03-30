@@ -10,9 +10,12 @@ pub enum RepositoryError {
     InOut(#[from] std::io::Error),
 }
 
-pub trait PubishedRepository<S, L>: Send + Sync {
-    fn list_published(&self, page: u16, size: u16) -> Result<Vec<L>, RepositoryError>;
+pub trait PublishedReader<S, L>: Send + Sync {
+    fn list_published(&self, page: u16, size: u16, tag: Option<&str>) -> Result<Vec<L>, RepositoryError>;
     fn get_published(&self, slug: &str) -> Result<S, RepositoryError>;
-    fn update_status(&self, slug: &str) -> Result<(), RepositoryError>;
+}
+
+pub trait ContentWriter: Send + Sync {
     fn create(&self, slug: &str) -> Result<(), RepositoryError>;
+    fn update_status(&self, slug: &str) -> Result<(), RepositoryError>;
 }

@@ -1,132 +1,59 @@
-{% extends "base.html" %}
+{% extends "list.html" %}
 
 {% block title %}Blog{% endblock %}
 
-{% block head %}
-<style>
-    .page-title {
-        font-size: 1.8rem;
-        margin-bottom: 2rem;
-    }
-
-    .post-list {
-        list-style: none;
-    }
-
-    .post-card {
-        padding: 1.25rem 0;
-        border-bottom: 1px solid #e5e5e5;
-    }
-
-    .post-card:last-child {
-        border-bottom: none;
-    }
-
-    .post-card a {
-        display: flex;
-        gap: 1rem;
-        align-items: flex-start;
-        color: inherit;
-        text-decoration: none;
-    }
-
-    .post-card a:hover h2 {
-        color: #2563eb;
-    }
-
-    .post-thumb {
-        width: 80px;
-        height: 80px;
-        object-fit: cover;
-        border-radius: 6px;
-        flex-shrink: 0;
-    }
-
-    .post-card h2 {
-        font-size: 1.1rem;
-        margin-bottom: 0.4rem;
-        transition: color 0.15s;
-    }
-
-    .post-card-tags {
-        display: flex;
-        gap: 0.4rem;
-        flex-wrap: wrap;
-    }
-
-    .post-card-tags span {
-        background: #e5e7eb;
-        color: #374151;
-        padding: 0.1rem 0.5rem;
-        border-radius: 3px;
-        font-size: 0.75rem;
-    }
-
-    .pagination {
-        display: flex;
-        justify-content: space-between;
-        margin-top: 2rem;
-        padding-top: 1rem;
-        border-top: 1px solid #e5e5e5;
-    }
-
-    .pagination a, .pagination span {
-        font-size: 0.9rem;
-        color: #6b7280;
-    }
-
-    .empty-state {
-        text-align: center;
-        padding: 3rem 0;
-        color: #6b7280;
-    }
-</style>
-{% endblock %}
-
-{% block content %}
-<h1 class="page-title">Blog</h1>
-
+{% block list_body %}
 {% if posts.is_empty() %}
-    <div class="empty-state">
-        <p>No posts yet.</p>
-    </div>
+    <div class="empty-state"><p>No posts yet.</p></div>
 {% else %}
-    <ul class="post-list">
-        {% for post in posts %}
-        <li class="post-card">
-            <a href="/blog/{{ post.slug }}">
-                {% match post.image_url %}
-                    {% when Some with (url) %}
-                        <img class="post-thumb" src="{{ url }}" alt="{{ post.title }}">
-                    {% when None %}
-                {% endmatch %}
-                <div>
-                    <h2>{{ post.title }}</h2>
-                    {% if !post.tags.is_empty() %}
-                    <div class="post-card-tags">
-                        {% for tag in post.tags %}
-                        <span>{{ tag }}</span>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                </div>
-            </a>
-        </li>
-        {% endfor %}
+<div x-data="{
+    page: 2,
+    loading: false,
+    done: false,
+    tag: null,
+    async loadMore() {
+        if (this.loading || this.done) return;
+        this.loading = true;
+        let url = '/blog/list?page=' + this.page + '&size=10';
+        if (this.tag) url += '&tag=' + encodeURIComponent(this.tag);
+        const res = await fetch(url);
+        const html = await res.text();
+        if (!html.trim()) { this.done = true; }
+        else { this.$refs.feed.insertAdjacentHTML('beforeend', html); this.page++; }
+        this.loading = false;
+    },
+    async filterByTag(t) {
+        this.tag = (this.tag === t) ? null : t;
+        this.page = 1;
+        this.done = false;
+        this.loading = true;
+        let url = '/blog/list?page=1&size=10';
+        if (this.tag) url += '&tag=' + encodeURIComponent(this.tag);
+        const res = await fetch(url);
+        this.$refs.feed.replaceChildren();
+        const tpl = document.createElement('template');
+        tpl.innerHTML = await res.text();
+        this.$refs.feed.append(tpl.content);
+        this.page = 2;
+        this.loading = false;
+    }
+}">
+    <div class="tag-filter">
+        {% for post in posts %}{% for tag in post.tags %}
+        <button
+            x-on:click="filterByTag('{{ tag }}')"
+            :class="{ 'active': tag === '{{ tag }}' }"
+        >{{ tag }}</button>
+        {% endfor %}{% endfor %}
+    </div>
+
+    <ul class="list-feed" x-ref="feed">
+        {% include "_blog_items.html" %}
     </ul>
 
-    <div class="pagination">
-        {% if pagination.page > 1 %}
-            <a href="/blog/list?page={{ pagination.page - 1 }}&size={{ pagination.size }}">&larr; Previous</a>
-        {% else %}
-            <span></span>
-        {% endif %}
-        <span>Page {{ pagination.page }}</span>
-        {% if posts.len() == pagination.size as usize %}
-            <a href="/blog/list?page={{ pagination.page + 1 }}&size={{ pagination.size }}">Next &rarr;</a>
-        {% else %}
-            <span></span>
-        {% endif %}
+    <div x-intersect:enter="loadMore()" x-show="!done" class="scroll-end">
+        <span x-show="loading">loading...</span>
     </div>
+</div>
 {% endif %}
 {% endblock %}

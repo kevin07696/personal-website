@@ -4,82 +4,166 @@
 
 {% block head %}
 <style>
-    .profile {
-        padding: 2rem 0;
-    }
-
-    .profile-header {
+    .hero {
         display: flex;
         gap: 2rem;
-        align-items: center;
-        margin-bottom: 2rem;
+        align-items: flex-start;
+        margin-bottom: 2.5rem;
+        animation: fadeUp 0.5s var(--ease) 0.1s both;
     }
 
-    .profile-photo {
-        width: 120px;
-        height: 120px;
-        border-radius: 50%;
+    .hero-photo {
+        width: 220px;
+        height: 220px;
+        border-radius: 6px;
         object-fit: cover;
         flex-shrink: 0;
     }
 
-    .profile-header h1 {
-        font-size: 2rem;
+    .hero-text {
+        padding-top: 0.5rem;
+    }
+
+    .hero-name {
+        font-size: 3rem;
+        font-weight: 400;
+        color: var(--heading);
+        line-height: 1;
+        letter-spacing: -0.04em;
         margin-bottom: 0.25rem;
     }
 
-    .profile-header p {
-        color: #6b7280;
-        font-size: 1rem;
+    .hero-role {
+        font-size: 1.05rem;
+        font-weight: 200;
+        color: var(--green);
+        letter-spacing: 0.02em;
+        margin-bottom: 0.75rem;
     }
 
-    .profile-bio {
-        margin-bottom: 2rem;
-        line-height: 1.8;
-        color: #374151;
+    .hero-bio {
+        font-family: var(--serif);
+        font-size: 1.1rem;
+        line-height: 1.7;
+        color: var(--text);
+        margin-bottom: 0.75rem;
     }
 
-    .profile-links {
+    .hero-links {
         display: flex;
-        gap: 1rem;
-        flex-wrap: wrap;
+        gap: 0.75rem;
+        list-style: none;
     }
 
-    .profile-links a {
-        display: inline-block;
-        padding: 0.5rem 1rem;
-        background: #1a1a1a;
-        color: #fff;
-        border-radius: 6px;
-        font-size: 0.85rem;
-        text-decoration: none;
+    .hero-links a {
+        font-size: 0.9rem;
+        color: var(--text-mid);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-color: var(--border);
     }
 
-    .profile-links a:hover {
-        background: #333;
-        text-decoration: none;
+    .hero-links a:hover {
+        color: var(--heading);
+        text-decoration-color: var(--heading);
+    }
+
+    .home-section {
+        margin-bottom: 2rem;
+        animation: fadeUp 0.5s var(--ease) both;
+    }
+
+    .home-section:nth-child(2) { animation-delay: 0.15s; }
+    .home-section:nth-child(3) { animation-delay: 0.25s; }
+
+    .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 0.25rem;
+    }
+
+    .section-header h2 {
+        font-size: 0.9rem;
+        font-weight: 400;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-light);
+    }
+
+    .section-header a {
+        font-size: 0.88rem;
+        color: var(--text-light);
+    }
+
+    .section-header a:hover { color: var(--heading); }
+
+    .home-list { list-style: none; }
+
+    @media (max-width: 600px) {
+        .hero { flex-direction: column; gap: 1.25rem; }
+        .hero-photo { width: 160px; height: 160px; }
+        .hero-name { font-size: 2.2rem; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="profile">
-    <div class="profile-header">
-        <!-- TODO: add profile photo to static/images/ and uncomment -->
-        <!-- <img class="profile-photo" src="/static/images/profile.jpg" alt="Kevin Lam"> -->
-        <div>
-            <h1>Kevin Lam</h1>
-            <p>Software Engineer</p>
-        </div>
-    </div>
-
-    <div class="profile-bio">
-        <p>Software engineer with experience across distributed systems, cloud infrastructure, and full-stack development. Previously at AWS (Managed Serverless Kafka) and UPS. Currently building product-facing services at The Autobot, including payment microservices, RAG chatbots in Rust, and POS systems.</p>
-    </div>
-
-    <div class="profile-links">
-        <a href="https://codeberg.org/kevin07696" target="_blank" rel="noopener">Codeberg</a>
-        <a href="https://www.linkedin.com/in/kevinlams/" target="_blank" rel="noopener">LinkedIn</a>
+<div class="hero">
+    <img class="hero-photo" src="/static/images/profile/profile.jpg" alt="Kevin Lam" width="220" height="220">
+    <div class="hero-text">
+        <h1 class="hero-name">Kevin Lam</h1>
+        <p class="hero-role">Software Engineer</p>
+        <p class="hero-bio">Software engineer with experience across distributed systems, cloud infrastructure, and full-stack development. Previously at AWS and UPS. Currently building product-facing services at The Autobot.</p>
+        <ul class="hero-links">
+            <li><a href="https://codeberg.org/kevin07696" target="_blank" rel="noopener">Codeberg</a></li>
+            <li><a href="https://www.linkedin.com/in/kevinlams/" target="_blank" rel="noopener">LinkedIn</a></li>
+            <li><a href="/static/resume.pdf" download>Resume</a></li>
+        </ul>
     </div>
 </div>
+
+{% if !recent_posts.is_empty() %}
+<section class="home-section">
+    <div class="section-header">
+        <h2>Recent Posts</h2>
+        <a href="/blog/list">View all &rarr;</a>
+    </div>
+    <ul class="home-list">
+        {% for post in recent_posts %}
+        <li class="list-item">
+            <a href="/blog/{{ post.slug }}">
+                <h2>{{ post.title }}</h2>
+                {% if !post.preview.is_empty() %}
+                    <p>{{ post.preview }}</p>
+                {% endif %}
+                <span class="read-more">Read more &rarr;</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+{% if !recent_projects.is_empty() %}
+<section class="home-section">
+    <div class="section-header">
+        <h2>Recent Projects</h2>
+        <a href="/projects/list">View all &rarr;</a>
+    </div>
+    <ul class="home-list">
+        {% for project in recent_projects %}
+        <li class="list-item">
+            <a href="/projects/{{ project.slug }}">
+                <h2>{{ project.title }}</h2>
+                {% if !project.description.is_empty() %}
+                    <p>{{ project.description }}</p>
+                {% endif %}
+                <span class="read-more">Read more &rarr;</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
 {% endblock %}
