@@ -14,7 +14,7 @@ pub struct Project {
     pub slug: String,
     pub title: String,
     pub description: String,
-    #[serde(default)]
+    #[serde(default, skip)]
     pub content: String,
     pub link: String,
     pub image_url: Option<String>,
@@ -28,7 +28,7 @@ pub struct Project {
 pub struct BlogPost {
     pub slug: String,
     pub title: String,
-    #[serde(default)]
+    #[serde(default, skip)]
     pub content: String,
     pub image_url: Option<String>,
     pub tags: Vec<String>,
