@@ -19,11 +19,13 @@ RAG has a deceptively low barrier to entry. You can realize immediate results by
 
 By storing and indexing the entire data source without discretion, these models identify patterns without your specific business context. This often results in "logical noise" and unnecessary node hops for every request. Beyond the latency, the resource waste is a blank check for cloud providers to charge exorbitant fees for tokens. If you can't see the process, it's impossible to calculate the ROI of your infrastructure. AI models have largely improved how people can interface with information. However, builders shouldn't be using the same interface to develop software as our stakeholders. The magic trick should be entirely clear to the magician. If the magician and audience are blind to what is behind the curtain, can you really promise a consistent performance?
 
+This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain my system design choices when designing the preprocessing layer of my RAG agent. The inference pipeline comes next time.
+
 ---
 
 ## What is RAG (Retrieval Augmented Generation)?
 
-Retrieval scans curated documents to find the relevant data slices needed to answer your prompt. Augmentation is the step where that slice gets bundled with your original query. Generation is the final stage where the system ranks the retrieved data for relevance and aggregates it into a single prompt for the LLM to produce a response. The benefit of RAG, is that you can curate answers for your personal information while still remaining private.
+Retrieval scans curated documents to find the relevant data slices needed to answer your prompt. Augmentation is the step where that slice gets bundled with your original query. Generation is the final stage where the system ranks the retrieved data for relevance and aggregates it into a single prompt for the LLM to produce a response. The benefit of RAG is that you can curate answers for your personal information while still remaining private.
 
 ---
 
@@ -31,64 +33,37 @@ Retrieval scans curated documents to find the relevant data slices needed to ans
 
 AI models often consume unstructured data to realize new patterns. This has huge applications in industries like finance where information is contextual and unstructured. But many businesses have structured transactional data — the kind you'd use for analytics or product filtering. Car inventory is one of those. A listing already knows its make, model, year, mileage, and price.
 
-Filtering is what SQL was built for. Range queries on price, year, and horsepower run in microseconds against B-tree indexes.
+Filtering is what SQL was built for. Range queries on price, year, and horsepower run in microseconds against B-tree indexes. A vector search can't beat that on exact dimensions, and throwing embeddings at structured data is how you end up paying cloud providers to re-derive facts you already have in columns.
 
-Vector embeddings excel at semantic sorting that captures meaning beyond exact keyword matches. A vector embedding turns text into a list of numbers — typically 768 or 1536 of them — where each number represents some abstract dimension of meaning the model learned during training. Texts that mean similar things end up close to each other in that high-dimensional space, even if they share no words in common.
+Vector embeddings earn their cost somewhere else: semantic sorting. An embedding turns text into a list of numbers — typically 768 or 1536 of them — where each number represents some abstract dimension of meaning the model learned during training. Texts that mean similar things end up close to each other in that high-dimensional space, even if they share no words in common.
 
-For example, the drive trains: AWD and 4WD. All-wheel drive is for automatic vehicle with torque distributed to all its wheels. Four-wheel drive is for truck-based platform with a driver-selectable transfer case, in which, you can customize your torque whether 2WD or 4WD. A customer may need an automatic car that drives safely on snowy hills. An embedding model might maintain the vectors for "AWD" and "4WD" are close. Thus, the service can retrieve both trucks and automatic cars that have AWD and 4WD.
+Consider a customer who needs an automatic car that drives safely on snowy hills. The relevant concept is "sends torque to all four wheels," which real listings express as either AWD (all-wheel drive, common on automatics) or 4WD (four-wheel drive, common on trucks). A keyword search for "AWD" misses the trucks; a keyword search for "4WD" misses the sedans. An embedding model that has seen both terms used in similar contexts places their vectors close together, and a single semantic query surfaces both categories. That is what vectors are actually for — collapsing vocabulary gaps between things that mean the same thing to the customer.
 
 ---
 
-## Category summaries — context without clustering
+## Category summaries vs RAPTOR
 
 Filtering is important to help tailor a suite of vehicles for the customer, but it also will be pivotal in improving latency and token cost by reducing your data pool size.
 
-A popular choice in RAG for preprocessing data is RAPTOR (Recursive Abstractive Processing for Tree-Organized Retrieval). It means a group of summaries organized into a tree, in which, the top nodes are less specific than its children. As you dive deeper into the tree, your data becomes more closely aligned with the summaries. Ultimately, you find the cluster of similar records. RAPTOR is most useful when you are dealing with complex, multi-layered documents where the answer isn't just on one page, but requires connecting the dots across an entire corpus like writing and reading legal documents. However, for our use case RAPTOR is not a great fit, because customer intent is almost always based on the existing filterable dimensions `body_type`, i.e., sedan, suv, `fuel_type`, like hybrid, electric, gas, and `price_bucket`, like budget, mid, premium, luxury.
+A popular choice in RAG for preprocessing data is RAPTOR (Recursive Abstractive Processing for Tree-Organized Retrieval). It builds a tree of summaries where the top nodes are less specific than their children. As you descend, your data becomes more closely aligned with the summaries, and eventually you reach a cluster of similar records. RAPTOR is most useful when you are dealing with complex, multi-layered documents where the answer isn't on one page but requires connecting the dots across an entire corpus — legal research, scientific literature, that sort of thing. For our use case it isn't a great fit, because customer intent is almost always expressed along a small set of filterable dimensions the business already cares about: `body_type` (sedan, suv), `fuel_type` (hybrid, electric, gas), and `price_bucket` (budget, mid, premium, luxury). There is nothing to discover with a recursive clusterer — the clusters are the business model.
 
-Each unique combination of `(body_type, fuel_type, make, price_bucket)` becomes one row in the `category_summaries` table. The groupings are deterministic because SQL is deterministic — same input, same groups, every time. No hierarchy, just a flat list of categories. Maybe 200 of them for a large dealer, each representing one slice of the inventory.
+So instead of clustering, each unique combination of `(body_type, fuel_type, make, price_bucket)` becomes one row in a `category_summaries` table. The groupings are deterministic because SQL is deterministic — same input, same groups, every time. No hierarchy, just a flat list of categories. Maybe 200 of them for a large dealer, each representing one slice of the inventory. Each row carries a precomputed summary string, some aggregate stats in JSONB, and a 768-dimension embedding of the summary text, indexed with HNSW over cosine similarity so semantic lookups stay fast as the category count grows.
+
+Determinism is load-bearing here in a way that's worth spelling out. When a dealer onboards a new `fuel_type` the system has never seen — say, hydrogen — the category space simply grows by one row the first time a hydrogen listing arrives. No retraining, no re-clustering, no migration. RAPTOR would need the entire tree rebuilt to place the new category correctly; a flat deterministic grouping just appends.
 
 Flat works because the grouping dimensions match dimensions that customers actually care about like cost.
-
-```sql
-CREATE TABLE category_summaries (
-    id              BIGSERIAL PRIMARY KEY,
-    category_key    VARCHAR(255) NOT NULL UNIQUE,
-    body_type       VARCHAR(50) NOT NULL,
-    fuel_type       VARCHAR(50) NOT NULL,
-    make            VARCHAR(100) NOT NULL,
-    price_bucket    VARCHAR(50) NOT NULL,
-    title           VARCHAR(255) NOT NULL,
-    summary         TEXT NOT NULL,
-    stats           JSONB NOT NULL,
-    embedding       vector(768) NOT NULL,
-    stale           BOOLEAN NOT NULL DEFAULT false,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX idx_category_summaries_embedding
-    ON category_summaries USING hnsw (embedding vector_cosine_ops);
-```
 
 ---
 
 ## Maintaining Consistent Stats for Dynamic Data
 
-When cars are sold we no longer want to consider them in our recommendation service since we don't want to sell a car that has already been sold. Since the summary is just precomputed stats that the LLM will use, we can maintain idempotency and just overwrite that record.
+When cars are sold we no longer want to consider them in our recommendation service since we don't want to sell a car that has already been sold. Since the summary is just precomputed stats that the LLM will use, we can maintain idempotency and overwrite that record.
 
-Every category summary has a `stale BOOLEAN` column. When a car status changes — i.e., sold, price dropped, or newly listed — the system computes its category key and marks the matching summary stale in one UPDATE. If the car's price moved it to a different bucket, both the old and new summaries get marked stale. The write is cheap because there's no LLM in the loop and no joins to maintain.
+The key architectural move is splitting the freshness problem into two stages: **detect immediately, regenerate lazily.** Every category summary carries a stale boolean flag. When a car's status changes — sold, repriced, newly listed — the system computes its category key and flips the matching row's flag in a single-column UPDATE. That write is cheap because it's a single-row boolean flip with no joins and no LLM in the path. If the car's price moved it to a different bucket, both the old and new categories get flagged. The expensive work — re-summarizing the category and re-embedding it — is deferred to a background worker that drains the flagged rows on its own schedule.
 
-A background worker drains the stale queue:
+The worker uses Postgres' built-in `FOR UPDATE SKIP LOCKED` lock mode as a work queue primitive. Multiple workers can query the stale rows in parallel — the first to touch a row locks it, and the others skip past to grab different rows. No Redis, no message broker, no scheduler, no coordination service. Scaling up means running more worker processes against the same database. And because reads from the main recommendation path ignore rows where `stale = true`, users are never served a category summary that's mid-regeneration or reflects sold inventory.
 
-```sql
-SELECT category_key
-FROM category_summaries
-WHERE stale = true
-FOR UPDATE SKIP LOCKED
-LIMIT 10;
-```
-
-`FOR UPDATE SKIP LOCKED` is Postgres' built-in work queue primitive. Multiple workers can run this query at the same time — the first to touch a row locks it, the others skip past and grab different rows. No message queue, no scheduler, no coordination service. Scaling up means running more worker processes. Also, by ignoring stale category summaries, users are not impacted by stale information.
+The reason this matters beyond engineering ergonomics goes back to the opening: if you can't see what your system is doing, you can't reason about its cost. A message broker would add moving parts whose contribution to token spend is invisible. Postgres doing double duty as storage *and* queue keeps the entire data path on one system the operator can introspect with a single SQL prompt.
 
 ---
 
