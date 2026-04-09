@@ -76,3 +76,9 @@ The reason this matters beyond engineering ergonomics goes back to the opening. 
 ---
 
 Four decisions hold this layer up: SQL where the schema is known and embeddings where the questions are open-ended, deterministic category summaries instead of recursive clustering, a background summarizer whose LLM cost is amortized across every read, and Postgres doing double duty as both storage and queue. Each one has a seat you can sit in. The curtain is still there for the audience, but the magician is no longer on the wrong side of it.
+
+---
+
+## References
+
+- Lance Martin, [Learn RAG From Scratch – Python AI Tutorial from a LangChain Engineer](https://www.youtube.com/watch?v=sVcwVQRHIc8)
