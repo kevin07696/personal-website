@@ -15,9 +15,9 @@ updated_at: 2026-04-08T08:33:34.142911045Z
 created_at: 2026-04-08T08:18:05.899300548Z
 ---
 
-RAG has a deceptively low barrier to entry. You can realize immediate results by dropping PDFs into a bucket or letting Vertex AI crawl your site, but that speed comes with a hidden tax: the Black Box.
+RAG agents have a deceptively low barrier to entry. You can set up a chatbot for your business by dropping PDFs into a bucket or letting Vertex AI crawl your site, but that speed comes with a hidden tax: the Black Box.
 
-By storing and indexing the entire data source without discretion, these models identify patterns without your specific business context. This often results in "logical noise" and unnecessary node hops for every request. Beyond the latency, the resource waste is a blank check for cloud providers to charge exorbitant fees for tokens. If you can't see the process, it's impossible to calculate the ROI of your infrastructure. AI models have largely improved how people can interface with information. However, builders shouldn't be using the same interface to develop software as our stakeholders. The magic trick should be entirely clear to the magician. If the magician and audience are blind to what is behind the curtain, can you really promise a consistent performance?
+By storing and indexing the entire data source without discretion, these models identify invisible patterns that can sometimes realize a previously unknown solution. Mathematicians like Terence Tao have recently been using this technique to solve a litany of math problems we could not solve before. However, haphazardly imparting data can also result in "logical noise" and unnecessary node hops for every request. Beyond the latency, the resource waste is a blank check for cloud providers to charge exorbitant fees for tokens. If you can't see the process, it's impossible to calculate the ROI of your infrastructure. AI models have largely improved how people can interface with information. However, builders shouldn't be using the same interface to develop software as our stakeholders. The magic trick should be entirely clear to the magician. If the magician and audience are blind to what is behind the curtain, can you really promise a consistent performance?
 
 This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain my system design choices when designing the preprocessing layer of my RAG agent. The inference pipeline comes next time.
 
@@ -57,7 +57,7 @@ Flat works because the grouping dimensions match dimensions that customers actua
 
 ## Maintaining Consistent Stats for Dynamic Data
 
-When cars are sold we no longer want to consider them in our recommendation service since we don't want to sell a car that has already been sold. Since the summary is just precomputed stats that the LLM will use, we can maintain idempotency and overwrite that record.
+When cars are sold we no longer want to consider them in our recommendation service since we don't want to sell a car that has already been sold. Since the summary is just precomputed stats that the LLM will use, we can safely overwrite that record whenever the underlying data changes.
 
 The key architectural move is splitting the freshness problem into two stages: **detect immediately, regenerate lazily.** Every category summary carries a stale boolean flag. When a car's status changes — sold, repriced, newly listed — the system computes its category key and flips the matching row's flag in a single-column UPDATE. That write is cheap because it's a single-row boolean flip with no joins and no LLM in the path. If the car's price moved it to a different bucket, both the old and new categories get flagged. The expensive work — re-summarizing the category and re-embedding it — is deferred to a background worker that drains the flagged rows on its own schedule.
 
