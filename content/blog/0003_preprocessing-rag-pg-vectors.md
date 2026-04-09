@@ -23,7 +23,7 @@ This post is the first half of that curtain-lifting for a car dealership RAG sys
 
 > **Retrieval Augmented Generation (RAG)** works in three stages. Retrieval scans curated documents to find the relevant data slices needed to answer your prompt. Augmentation bundles that slice with your original query. Generation is the final stage, where the system ranks and aggregates the retrieved data into a single prompt for the LLM to produce a response. The benefit of RAG is that you can curate answers from your own data while still remaining private.
 
-## Vector Embeddings and Traditional SQL
+## Vector embeddings and traditional SQL
 
 AI models often consume unstructured data to surface new patterns. This has huge applications in industries like finance where information is contextual and unstructured. But many businesses have structured transactional data, the kind you'd use for analytics or product filtering. Car inventory is one of those. A listing already knows its make, model, year, mileage, and price.
 
