@@ -21,13 +21,9 @@ By storing and indexing the entire data source without discretion, these models 
 
 This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain how I designed the preprocessing layer and why I made the choices I did. I haven't yet measured retrieval quality end-to-end. The inference pipeline comes next time, and that's where the numbers will live.
 
----
-
 ## What is RAG (Retrieval Augmented Generation)?
 
 Retrieval scans curated documents to find the relevant data slices needed to answer your prompt. Augmentation bundles that slice with your original query. Generation is the final stage, where the system ranks and aggregates the retrieved data into a single prompt for the LLM to produce a response. The benefit of RAG is that you can curate answers from your own data while still remaining private.
-
----
 
 ## Vector Embeddings and Traditional SQL
 
@@ -41,8 +37,6 @@ Your filter columns are short because you decided ahead of time which categories
 
 Consider a customer who needs an automatic car that drives safely on snowy hills. The relevant concept is "sends torque to all four wheels," which real listings express as either AWD (all-wheel drive, common on automatics) or 4WD (four-wheel drive, common on trucks). A keyword search for "AWD" misses the trucks; a keyword search for "4WD" misses the sedans. An embedding model that has seen both terms used in similar contexts places their vectors close together, and a single semantic query surfaces both categories. That is what vectors are for: collapsing vocabulary gaps between things that mean the same thing to the customer.
 
----
-
 ## Category summaries vs RAPTOR
 
 Filtering doesn't just tailor a selection of vehicles for the customer. It's also how I'm shrinking the data pool before it reaches the LLM. The bet is that fewer rows in retrieval mean lower latency and token cost once the inference pipeline is running.
@@ -52,8 +46,6 @@ A popular choice in RAG for preprocessing data is RAPTOR (Recursive Abstractive 
 So instead of clustering, each unique combination of `(body_type, fuel_type, make, price_bucket)` becomes one row in a `category_summaries` table. The groupings are deterministic because SQL produces the same groups from the same input every time. No hierarchy, just a flat list of categories. Maybe 200 of them for a large dealer, each representing one slice of the inventory. Each row carries a precomputed summary string, aggregate stats in JSONB, and a fixed-length embedding of the summary text. The embedding is indexed so semantic lookups stay fast as the category count grows, even as new inventory arrives.
 
 This is what keeps the RAG layer maintainable as the inventory evolves. When a dealer onboards a new `fuel_type` the system has never seen, such as hydrogen, the category space simply grows by one row the first time a hydrogen listing arrives. No retraining, no re-clustering, no migration. RAPTOR would need the entire tree rebuilt to place the new category correctly; a flat deterministic grouping just appends.
-
----
 
 ## Maintaining Consistent Stats for Dynamic Data
 
