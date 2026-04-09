@@ -19,7 +19,7 @@ RAG agents have a deceptively low barrier to entry. You can set up a chatbot for
 
 By storing and indexing the entire data source without discretion, these models identify invisible patterns that can sometimes reveal previously unreachable solutions. Mathematicians, including Terence Tao, have recently leveraged these models to address a litany of previously unsolved mathematical problems. But indiscriminate ingestion also produces logical noise and unnecessary node hops on every request. Beyond the latency, the resource waste is a blank check for cloud providers to charge exorbitant fees for tokens. If you can't see the process, you can't calculate the ROI of your infrastructure. AI models have transformed how people interface with information, but builders shouldn't use the same interface to develop software that we use to show it to our stakeholders. The magic trick should be entirely clear to the magician. If the magician and audience are both blind to what is behind the curtain, can you really promise a consistent performance?
 
-This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain how I designed the preprocessing layer. The inference pipeline comes next time.
+This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain how I designed the preprocessing layer and why I made the choices I did. I haven't yet measured retrieval quality end-to-end — the inference pipeline comes next time, and that's where the numbers will live.
 
 ---
 
