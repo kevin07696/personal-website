@@ -45,7 +45,7 @@ Consider a customer who needs an automatic car that drives safely on snowy hills
 
 ## Category summaries vs RAPTOR
 
-Filtering doesn't just tailor a selection of vehicles for the customer. It's also how you shrink the data pool before it reaches the LLM, which cuts both latency and token cost.
+Filtering doesn't just tailor a selection of vehicles for the customer. It's also how I'm shrinking the data pool before it reaches the LLM. The bet is that fewer rows in retrieval mean lower latency and token cost once the inference pipeline is running.
 
 A popular choice in RAG for preprocessing data is RAPTOR (Recursive Abstractive Processing for Tree-Organized Retrieval). It builds a tree of summaries where the top nodes are less specific than their children. As you descend, your data becomes more closely aligned with the summaries, and eventually you reach a cluster of similar records. RAPTOR is most useful for complex, multi-layered documents where the answer isn't on one page but requires connecting the dots across an entire corpus, as in legal research or scientific literature. For our use case it isn't a good fit. Customer intent is almost always expressed along a small set of filterable dimensions the business already cares about: `body_type` (sedan, suv), `fuel_type` (hybrid, electric, gas), and `price_bucket` (budget, mid, premium, luxury).
 
