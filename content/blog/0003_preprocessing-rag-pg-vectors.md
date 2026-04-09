@@ -59,8 +59,6 @@ The worker uses Postgres' built-in `FOR UPDATE SKIP LOCKED` lock mode as a work 
 
 The reason this matters beyond engineering ergonomics goes back to the opening. If you can't see what your system is doing, you can't reason about its cost. A message broker would add moving parts whose contribution to token spend is invisible. Postgres doing double duty as both storage and queue keeps the entire data path on one system the operator can introspect with a single SQL client.
 
----
-
 Four decisions hold this layer up: SQL where the schema is known and embeddings where the questions are open-ended, deterministic category summaries instead of recursive clustering, a background summarizer whose LLM cost is amortized across every read, and Postgres doing double duty as both storage and queue. Each one has a seat you can sit in. The curtain is still there for the audience, but the magician is no longer on the wrong side of it.
 
 ---
