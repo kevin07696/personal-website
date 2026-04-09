@@ -45,7 +45,7 @@ So instead of clustering, each unique combination of `(body_type, fuel_type, mak
 
 This is what keeps the RAG layer maintainable as the inventory evolves. When a dealer onboards a new `fuel_type` the system has never seen, such as hydrogen, the category space simply grows by one row the first time a hydrogen listing arrives. No retraining, no re-clustering, no migration. RAPTOR would need the entire tree rebuilt to place the new category correctly; a flat deterministic grouping just appends.
 
-## Maintaining Consistent Stats for Dynamic Data
+## Keeping the index fresh
 
 Once a car is sold, we don't want to recommend it anymore. Since the summary is just precomputed context that the LLM will read later, we can safely overwrite that record whenever the underlying data changes.
 
