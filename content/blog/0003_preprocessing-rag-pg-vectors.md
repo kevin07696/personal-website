@@ -17,15 +17,15 @@ created_at: 2026-04-08T08:18:05.899300548Z
 
 RAG agents have a deceptively low barrier to entry. You can set up a chatbot for your business by dropping PDFs into a bucket or letting Vertex AI crawl your site, but that speed comes with a hidden tax: the Black Box.
 
-By storing and indexing the entire data source without discretion, these models identify invisible patterns that can sometimes realize a previously unknown solution. Mathematicians like Terence Tao have recently been using this technique to solve a litany of math problems we could not solve before. However, haphazardly imparting data can also result in "logical noise" and unnecessary node hops for every request. Beyond the latency, the resource waste is a blank check for cloud providers to charge exorbitant fees for tokens. If you can't see the process, it's impossible to calculate the ROI of your infrastructure. AI models have largely improved how people can interface with information. However, builders shouldn't be using the same interface to develop software as our stakeholders. The magic trick should be entirely clear to the magician. If the magician and audience are blind to what is behind the curtain, can you really promise a consistent performance?
+By storing and indexing the entire data source without discretion, these models identify invisible patterns that can sometimes reveal previously unreachable solutions. Mathematicians, including Terence Tao, have recently leveraged these models to address a litany of previously unsolved mathematical problems. But indiscriminate ingestion also produces logical noise and unnecessary node hops on every request. Beyond the latency, the resource waste is a blank check for cloud providers to charge exorbitant fees for tokens. If you can't see the process, you can't calculate the ROI of your infrastructure. AI models have transformed how people interface with information, but builders shouldn't use the same interface to develop software that we use to show it to our stakeholders. The magic trick should be entirely clear to the magician. If the magician and audience are both blind to what is behind the curtain, can you really promise a consistent performance?
 
-This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain my system design choices when designing the preprocessing layer of my RAG agent. The inference pipeline comes next time.
+This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain how I designed the preprocessing layer. The inference pipeline comes next time.
 
 ---
 
 ## What is RAG (Retrieval Augmented Generation)?
 
-Retrieval scans curated documents to find the relevant data slices needed to answer your prompt. Augmentation is the step where that slice gets bundled with your original query. Generation is the final stage where the system ranks the retrieved data for relevance and aggregates it into a single prompt for the LLM to produce a response. The benefit of RAG is that you can curate answers for your personal information while still remaining private.
+Retrieval scans curated documents to find the relevant data slices needed to answer your prompt. Augmentation bundles that slice with your original query. Generation is the final stage, where the system ranks and aggregates the retrieved data into a single prompt for the LLM to produce a response. The benefit of RAG is that you can curate answers from your own data while still remaining private.
 
 ---
 
