@@ -19,7 +19,7 @@ RAG agents have a deceptively low barrier to entry. You can set up a chatbot for
 
 By storing and indexing the entire data source without discretion, these models identify invisible patterns that can sometimes reveal previously unreachable solutions. Mathematicians, including Terence Tao, have recently leveraged these models to address a litany of previously unsolved mathematical problems. But indiscriminate ingestion also produces logical noise and unnecessary node hops on every request. Beyond the latency, the resource waste is a blank check for cloud providers to charge exorbitant fees for tokens. If you can't see the process, you can't calculate the ROI of your infrastructure. AI models have transformed how people interface with information, but builders shouldn't use the same interface to develop software that we use to show it to our stakeholders. The magic trick should be entirely clear to the magician. If the magician and audience are both blind to what is behind the curtain, can you really promise a consistent performance?
 
-This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain how I designed the preprocessing layer and why I made the choices I did. I haven't yet measured retrieval quality end-to-end — the inference pipeline comes next time, and that's where the numbers will live.
+This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain how I designed the preprocessing layer and why I made the choices I did. I haven't yet measured retrieval quality end-to-end. The inference pipeline comes next time, and that's where the numbers will live.
 
 ---
 
@@ -57,13 +57,21 @@ This is what keeps the RAG layer maintainable as the inventory evolves. When a d
 
 ## Maintaining Consistent Stats for Dynamic Data
 
-When cars are sold we no longer want to consider them in our recommendation service since we don't want to sell a car that has already been sold. Since the summary is just precomputed stats that the LLM will use, we can safely overwrite that record whenever the underlying data changes.
+Once a car is sold, we don't want to recommend it anymore. Since the summary is just precomputed context that the LLM will read later, we can safely overwrite that record whenever the underlying data changes.
 
-The key architectural move is splitting the freshness problem into two stages: **detect immediately, regenerate lazily.** Every category summary carries a stale boolean flag. When a car's status changes — sold, repriced, newly listed — the system computes its category key and flips the matching row's flag in a single-column UPDATE. That write is cheap because it's a single-row boolean flip with no joins and no LLM in the path. If the car's price moved it to a different bucket, both the old and new categories get flagged. The expensive work — re-summarizing the category and re-embedding it — is deferred to a background worker that drains the flagged rows on its own schedule.
+The key architectural move is splitting the freshness problem into two stages: **detect immediately, regenerate lazily.** Every category summary carries a `stale` boolean column. When a car is sold, repriced, or newly listed, the system computes its category key and flips the matching row's flag in a single-column UPDATE. That write is cheap because it's a single-row boolean flip with no joins and no LLM in the path. If the car's price moved it to a different bucket, both the old and new categories get flagged. The expensive work of re-summarizing the category and re-embedding it is deferred to a background worker that drains the flagged rows on its own schedule.
 
-The worker uses Postgres' built-in `FOR UPDATE SKIP LOCKED` lock mode as a work queue primitive. Multiple workers can query the stale rows in parallel — the first to touch a row locks it, and the others skip past to grab different rows. No Redis, no message broker, no scheduler, no coordination service. Scaling up means running more worker processes against the same database. And because reads from the main recommendation path ignore rows where `stale = true`, users are never served a category summary that's mid-regeneration or reflects sold inventory.
+### The summarizer
 
-The reason this matters beyond engineering ergonomics goes back to the opening: if you can't see what your system is doing, you can't reason about its cost. A message broker would add moving parts whose contribution to token spend is invisible. Postgres doing double duty as storage *and* queue keeps the entire data path on one system the operator can introspect with a single SQL prompt.
+The background worker reads the full list of cars in each flagged category and calls an LLM once to generate the descriptive text that gets embedded. This is the one place the preprocessing layer uses an LLM, and it's a deliberate place. LLM calls here happen once per inventory change, not once per customer query. The cost is tied to how often your cars change, which is something you control, rather than to how many people are searching, which is something you don't. The summary is written once and read thousands of times. You pay for it on the write side and amortize the cost across every query that retrieves the category.
+
+There's a scaling ceiling on the "full list" approach. When a category contains more cars than fit in an LLM's context window, the summarizer will need to batch the listings and summarize in rounds, then combine the intermediate summaries.
+
+### The work queue
+
+The worker uses Postgres' built-in `FOR UPDATE SKIP LOCKED` lock mode as a work queue primitive. Multiple workers can query the stale rows in parallel. The first to touch a row locks it, and the others skip past to grab different rows. No Redis, no message broker, no scheduler, no coordination service. Scaling up means running more worker processes against the same database. And because reads from the main recommendation path ignore rows where `stale = true`, users are never served a category summary that's mid-regeneration or reflects sold inventory.
+
+The reason this matters beyond engineering ergonomics goes back to the opening. If you can't see what your system is doing, you can't reason about its cost. A message broker would add moving parts whose contribution to token spend is invisible. Postgres doing double duty as both storage and queue keeps the entire data path on one system the operator can introspect with a single SQL client.
 
 ---
 
