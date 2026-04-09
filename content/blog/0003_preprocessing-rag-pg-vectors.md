@@ -21,9 +21,7 @@ By storing and indexing the entire data source without discretion, these models 
 
 This post is the first half of that curtain-lifting for a car dealership RAG system I'm building. I'll explain how I designed the preprocessing layer and why I made the choices I did. I haven't yet measured retrieval quality end-to-end. The inference pipeline comes next time, and that's where the numbers will live.
 
-## What is RAG (Retrieval Augmented Generation)?
-
-Retrieval scans curated documents to find the relevant data slices needed to answer your prompt. Augmentation bundles that slice with your original query. Generation is the final stage, where the system ranks and aggregates the retrieved data into a single prompt for the LLM to produce a response. The benefit of RAG is that you can curate answers from your own data while still remaining private.
+> **Retrieval Augmented Generation (RAG)** works in three stages. Retrieval scans curated documents to find the relevant data slices needed to answer your prompt. Augmentation bundles that slice with your original query. Generation is the final stage, where the system ranks and aggregates the retrieved data into a single prompt for the LLM to produce a response. The benefit of RAG is that you can curate answers from your own data while still remaining private.
 
 ## Vector Embeddings and Traditional SQL
 
