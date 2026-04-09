@@ -75,4 +75,4 @@ The reason this matters beyond engineering ergonomics goes back to the opening. 
 
 ---
 
-This is the preprocessing layer. My next update will be about the inference pipeline. I am excited to write about my findings related to input validation and guardrails to prevent or deter misuse of your RAG agent.
+Four decisions hold this layer up: SQL where the schema is known and embeddings where the questions are open-ended, deterministic category summaries instead of recursive clustering, a background summarizer whose LLM cost is amortized across every read, and Postgres doing double duty as both storage and queue. Each one has a seat you can sit in. The curtain is still there for the audience, but the magician is no longer on the wrong side of it.
