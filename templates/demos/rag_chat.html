@@ -1,0 +1,972 @@
+<div class="rag-chat" x-data="ragChat" x-cloak x-init="init()">
+    <div class="rag-chat__header">
+        <button
+            type="button"
+            class="rag-chat__autospeak"
+            :class="{ 'rag-chat__autospeak--on': autoSpeak }"
+            :disabled="!ttsReady"
+            :title="ttsReady ? (autoSpeak ? 'Auto-speak responses: on' : 'Auto-speak responses: off') : 'Voice loading…'"
+            @click="toggleAutoSpeak()"
+            aria-label="Toggle auto-speak">
+            <svg x-show="autoSpeak" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <svg x-show="!autoSpeak" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <line x1="23" y1="9" x2="17" y2="15"/>
+                <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+            <span x-text="autoSpeak ? 'Auto-speak on' : 'Auto-speak off'"></span>
+        </button>
+        <button type="button" class="rag-chat__reset" @click="resetSession()" :disabled="loading" x-show="messages.length > 0" aria-label="New conversation">↻ New conversation</button>
+    </div>
+    <div class="rag-chat__messages" x-ref="messages">
+        <template x-if="messages.length === 0">
+            <p class="rag-chat__empty">Chat for car recommendation assistance.</p>
+        </template>
+        <template x-for="(msg, i) in messages" :key="i">
+            <div class="rag-chat__msg" :class="'rag-chat__msg--' + msg.role">
+                <div class="rag-chat__msg-head">
+                    <div class="rag-chat__msg-meta">
+                        <span class="rag-chat__role" x-text="msg.role"></span>
+                        <button
+                            type="button"
+                            class="rag-chat__speak"
+                            x-show="msg.role === 'assistant'"
+                            :class="{ 'rag-chat__speak--active': speakingIndex === i }"
+                            :disabled="!ttsReady"
+                            :title="ttsReady ? '' : 'Voice loading…'"
+                            @click="toggleSpeak(i)"
+                            :aria-label="speakingIndex === i ? 'Stop reading' : 'Read aloud'">
+                            <svg x-show="speakingIndex !== i" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                            </svg>
+                            <svg x-show="speakingIndex === i" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="6" y="6" width="12" height="12"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <span class="rag-chat__time" x-show="msg.timestamp" x-text="formatTime(msg.timestamp)"></span>
+                </div>
+                <div class="rag-chat__msg-body">
+                    <template x-if="msg.role === 'user' || msg.kind === 'plain'">
+                        <p x-text="msg.content"></p>
+                    </template>
+                    <template x-if="msg.role === 'assistant' && msg.kind === 'refused'">
+                        <p class="rag-chat__refusal" x-text="msg.content"></p>
+                    </template>
+                    <template x-if="msg.role === 'assistant' && msg.kind === 'structured'">
+                        <pre class="rag-chat__structured" x-text="msg.content"></pre>
+                    </template>
+                </div>
+            </div>
+        </template>
+        <template x-if="error">
+            <div class="rag-chat__error" x-text="error"></div>
+        </template>
+    </div>
+    <form class="rag-chat__form" @submit.prevent="send()">
+        <div class="rag-chat__input-wrap">
+            <input
+                type="text"
+                x-model="input"
+                placeholder="What kind of car are you looking for?"
+                :disabled="loading"
+                maxlength="500"
+                required>
+            <button
+                type="button"
+                class="rag-chat__mic"
+                :class="{ 'rag-chat__mic--active': recording, 'rag-chat__mic--busy': transcribing }"
+                @click="toggleMic()"
+                :disabled="!sttReady || loading || transcribing"
+                :title="sttReady ? '' : 'Voice input loading…'"
+                :aria-label="recording ? 'Stop recording' : 'Start voice input'">
+                <svg x-show="!transcribing" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="23"/>
+                    <line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+                <span class="rag-chat__dots" x-show="transcribing" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </span>
+            </button>
+        </div>
+        <button type="submit" :disabled="loading || !input.trim()" x-text="loading ? '…' : 'Ask'"></button>
+    </form>
+    <p class="rag-chat__status" x-show="statusText" x-text="statusText" x-transition.opacity.duration.400ms></p>
+</div>
+
+<style>
+    .rag-chat {
+        margin: 1.5rem 0 2rem;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        background: var(--bg-hover);
+        font-family: var(--sans);
+    }
+    .rag-chat__messages {
+        padding: 0;
+        min-height: 8rem;
+        max-height: 24rem;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+    }
+    .rag-chat__empty {
+        color: var(--text-light);
+        font-size: 0.95rem;
+        text-align: center;
+        margin: 1.75rem 0;
+    }
+    .rag-chat__msg {
+        font-size: 0.95rem;
+        line-height: 1.55;
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--border);
+    }
+    .rag-chat__msg:last-of-type {
+        border-bottom: none;
+    }
+    .rag-chat__msg--user {
+        color: var(--text);
+        background: var(--bg);
+    }
+    .rag-chat__msg--assistant {
+        color: var(--heading);
+        background: var(--bg-hover);
+    }
+    .rag-chat__msg-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.3rem;
+    }
+    .rag-chat__msg-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+    .rag-chat__msg-body p {
+        white-space: pre-wrap;
+        margin: 0;
+    }
+    .rag-chat__role {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-light);
+    }
+    .rag-chat__time {
+        font-size: 0.72rem;
+        color: var(--text-light);
+        font-variant-numeric: tabular-nums;
+    }
+    .rag-chat__speak {
+        background: none !important;
+        color: var(--text-light) !important;
+        border: none !important;
+        padding: 0.1rem 0.2rem !important;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 3px;
+    }
+    .rag-chat__speak:hover { color: var(--heading) !important; }
+    .rag-chat__speak--active { color: #c44545 !important; }
+    .rag-chat__error {
+        color: #b54545;
+        font-size: 0.85rem;
+        padding: 0.5rem 0.75rem;
+        background: var(--tag-bg);
+        border-radius: 3px;
+    }
+    .rag-chat__form {
+        display: flex;
+        gap: 0.5rem;
+        padding: 0.75rem;
+        border-top: 1px solid var(--border);
+    }
+    .rag-chat__input-wrap {
+        flex: 1;
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+    .rag-chat__form input {
+        flex: 1;
+        padding: 0.5rem 2.5rem 0.5rem 0.75rem;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.95rem;
+    }
+    .rag-chat__form input:focus { outline: 1px solid var(--green); }
+    .rag-chat__form button {
+        padding: 0.5rem 1rem;
+        background: var(--heading);
+        color: var(--bg);
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 0.9rem;
+    }
+    .rag-chat__form button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .rag-chat__mic {
+        position: absolute;
+        right: 0.35rem;
+        top: 50%;
+        transform: translateY(-50%);
+        background: transparent !important;
+        color: var(--text-mid) !important;
+        border: none !important;
+        padding: 0.3rem !important;
+        border-radius: 3px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .rag-chat__mic:hover:not(:disabled) {
+        color: var(--heading) !important;
+        background: var(--bg-hover) !important;
+    }
+    .rag-chat__mic--active {
+        color: #c44545 !important;
+        animation: ragChatPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes ragChatPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(196, 69, 69, 0.4); }
+        50% { box-shadow: 0 0 0 4px rgba(196, 69, 69, 0); }
+    }
+    .rag-chat__mic--busy { cursor: wait !important; }
+    .rag-chat__dots {
+        display: inline-flex;
+        gap: 3px;
+        align-items: center;
+        height: 16px;
+    }
+    .rag-chat__dots span {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--text-mid);
+        animation: ragChatDotFade 1.4s ease-in-out infinite both;
+    }
+    .rag-chat__dots span:nth-child(1) { animation-delay: 0s; }
+    .rag-chat__dots span:nth-child(2) { animation-delay: 0.2s; }
+    .rag-chat__dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes ragChatDotFade {
+        0%, 80%, 100% { opacity: 0.25; }
+        40% { opacity: 1; }
+    }
+    .rag-chat__status {
+        padding: 0 0.85rem 0.75rem;
+        font-size: 0.8rem;
+        color: var(--text-light);
+        font-style: italic;
+    }
+    .rag-chat__header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem 0;
+    }
+    .rag-chat__autospeak {
+        background: none !important;
+        color: var(--text-light) !important;
+        border: none !important;
+        padding: 0.2rem 0.4rem !important;
+        font-size: 0.78rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+    }
+    .rag-chat__autospeak:hover:not(:disabled) {
+        color: var(--heading) !important;
+    }
+    .rag-chat__autospeak--on {
+        color: var(--green) !important;
+    }
+    .rag-chat__autospeak:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+    .rag-chat__reset {
+        background: none !important;
+        color: var(--text-light) !important;
+        border: none !important;
+        padding: 0.2rem 0.4rem !important;
+        font-size: 0.78rem;
+        cursor: pointer;
+    }
+    .rag-chat__reset:hover:not(:disabled) {
+        color: var(--heading) !important;
+        background: none !important;
+    }
+    .rag-chat__refusal {
+        color: #b54545;
+        font-style: italic;
+    }
+    .rag-chat__structured {
+        background: var(--bg);
+        color: var(--text);
+        padding: 0.6rem 0.75rem;
+        border-radius: 3px;
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        overflow-x: auto;
+    }
+</style>
+
+<script>
+    const STORAGE_KEY = 'rag_chat_session_id';
+    const AUTOSPEAK_KEY = 'rag_chat_autospeak';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=5-piper-warm';
+    function safeParseJson(raw, fallback) {
+        if (!raw) return fallback;
+        if (typeof raw === 'object') return raw;
+        try { return JSON.parse(raw); } catch (e) { return fallback; }
+    }
+    let workerInstance = null;
+    let workerNextId = 0;
+    function getRagWorker() {
+        if (workerInstance) return workerInstance;
+        const w = new Worker(WORKER_URL, { type: 'module' });
+        const handlers = new Map();
+        const lifecycle = { sttLoaded: null, ttsLoaded: null, sttProgress: null, ttsProgress: null };
+        w.onmessage = (e) => {
+            const msg = e.data;
+            if (!msg || !msg.type) return;
+            if (msg.id != null) {
+                const h = handlers.get(msg.id);
+                if (h) h(msg);
+                return;
+            }
+            if (msg.type === 'stt-loaded' && lifecycle.sttLoaded) lifecycle.sttLoaded.resolve();
+            else if (msg.type === 'stt-error' && lifecycle.sttLoaded) lifecycle.sttLoaded.reject(new Error(msg.message));
+            else if (msg.type === 'tts-loaded' && lifecycle.ttsLoaded) lifecycle.ttsLoaded.resolve();
+            else if (msg.type === 'tts-error' && lifecycle.ttsLoaded) lifecycle.ttsLoaded.reject(new Error(msg.message));
+            else if (msg.type === 'stt-progress' && lifecycle.sttProgress) lifecycle.sttProgress(msg.progress);
+            else if (msg.type === 'tts-progress' && lifecycle.ttsProgress) lifecycle.ttsProgress(msg.progress);
+            else if (msg.type === 'stt-warn' || msg.type === 'tts-warn') console.warn('[worker]', msg.message);
+        };
+        const ensure = (key, postType) => {
+            if (lifecycle[key]) return lifecycle[key].promise;
+            let resolve, reject;
+            const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+            lifecycle[key] = { promise, resolve, reject };
+            w.postMessage({ type: postType });
+            return promise;
+        };
+        workerInstance = {
+            loadStt: (onProgress) => { lifecycle.sttProgress = onProgress; return ensure('sttLoaded', 'load-stt'); },
+            loadTts: (onProgress) => { lifecycle.ttsProgress = onProgress; return ensure('ttsLoaded', 'load-tts'); },
+            transcribe(audio) {
+                const id = ++workerNextId;
+                return new Promise((resolve, reject) => {
+                    handlers.set(id, (msg) => {
+                        handlers.delete(id);
+                        if (msg.type === 'transcribed') resolve(msg.text);
+                        else reject(new Error(msg.message || 'transcription failed'));
+                    });
+                    w.postMessage({ type: 'transcribe', id, audio }, [audio.buffer]);
+                });
+            },
+            speak(text, onChunk) {
+                const id = ++workerNextId;
+                return new Promise((resolve, reject) => {
+                    handlers.set(id, (msg) => {
+                        if (msg.type === 'audio-chunk') onChunk(msg.samples, msg.sampleRate);
+                        else if (msg.type === 'audio-end') { handlers.delete(id); resolve(); }
+                        else if (msg.type === 'speak-error') { handlers.delete(id); reject(new Error(msg.message)); }
+                    });
+                    w.postMessage({ type: 'speak', id, text });
+                });
+            },
+        };
+        return workerInstance;
+    }
+
+    function ragChatFactory() {
+        return {
+            input: '',
+            messages: [],
+            loading: false,
+            error: '',
+            recording: false,
+            transcribing: false,
+            statusText: '',
+            inputBeforeSpeech: '',
+            mediaStream: null,
+            audioCtx: null,
+            mediaRecorder: null,
+            speechStarted: false,
+            recordedChunks: [],
+            sessionId: null,
+            speakingIndex: -1,
+            sttReady: false,
+            ttsReady: false,
+            autoSpeak: false,
+            ttsAudioCtx: null,
+            ttsNextStartAt: 0,
+            ttsActiveSources: [],
+            async init() {
+                this.preloadModelsIdle();
+                try {
+                    this.sessionId = localStorage.getItem(STORAGE_KEY);
+                    this.autoSpeak = localStorage.getItem(AUTOSPEAK_KEY) === '1';
+                } catch (e) {
+                    this.sessionId = null;
+                }
+                if (!this.sessionId) return;
+                try {
+                    const resp = await fetch('/api/chat/sessions/' + encodeURIComponent(this.sessionId));
+                    if (!resp.ok) return;
+                    const view = await resp.json();
+                    const turns = Array.isArray(view?.turns) ? view.turns : [];
+                    if (turns.length) {
+                        this.messages = turns.flatMap(t => {
+                            const ts = t.timestamp || Date.now();
+                            return [
+                                { role: 'user', content: t.raw_query, kind: 'plain', timestamp: ts },
+                                { ...this.renderAssistant(t.output), timestamp: ts },
+                            ];
+                        });
+                        this.scrollToBottom();
+                    }
+                } catch (e) {}
+            },
+            renderAssistant(output) {
+                if (!output || typeof output !== 'object') {
+                    return { role: 'assistant', content: '(empty response)', kind: 'plain' };
+                }
+                const data = output.data || {};
+                const formatters = {
+                    Advice: () => ({ kind: 'plain', content: data.summary || '(no summary)' }),
+                    Refused: () => ({ kind: 'refused', content: data.message || 'Refused' }),
+                    Recommendation: () => ({ kind: 'plain', content: this.formatRecommendation(data) }),
+                    Comparison: () => ({ kind: 'plain', content: this.formatComparison(data) }),
+                    PriceCheck: () => ({ kind: 'plain', content: this.formatPriceCheck(data) }),
+                    Buckets: () => ({ kind: 'plain', content: this.formatBuckets(data) }),
+                };
+                const built = formatters[output.kind]?.()
+                    ?? { kind: 'structured', content: JSON.stringify(data, null, 2) };
+                return { role: 'assistant', ...built };
+            },
+            usd(n) {
+                return typeof n === 'number' ? '$' + n.toLocaleString() : '';
+            },
+            mileage(n) {
+                return typeof n === 'number' ? n.toLocaleString() + ' mi' : '';
+            },
+            carHeading(facts) {
+                if (!facts) return 'Unknown vehicle';
+                const head = `${facts.year || ''} ${facts.make || ''} ${facts.model || ''}`.trim();
+                const price = this.usd(facts.price);
+                return price ? `${head} — ${price}` : head;
+            },
+            carSpecsLine(facts) {
+                if (!facts) return '';
+                const parts = [];
+                if (facts.body_type) parts.push(facts.body_type);
+                if (facts.drive_train) parts.push(facts.drive_train);
+                const mi = this.mileage(facts.mileage);
+                if (mi) parts.push(mi);
+                if (facts.city_mpg && facts.highway_mpg) parts.push(`${facts.city_mpg}/${facts.highway_mpg} mpg`);
+                if (facts.fuel_type) parts.push(facts.fuel_type);
+                return parts.join(' · ');
+            },
+            parseSpecs(raw) {
+                return safeParseJson(raw, {});
+            },
+            carDetailLine(facts) {
+                if (!facts) return '';
+                const parts = [];
+                if (typeof facts.seats === 'number') parts.push(`${facts.seats} seats`);
+                if (typeof facts.cargo_cu_ft === 'number') parts.push(`${facts.cargo_cu_ft} cu ft cargo`);
+                const specs = this.parseSpecs(facts.specs);
+                if (specs.trim) parts.push(`trim: ${specs.trim}`);
+                if (typeof specs.horsepower === 'number') parts.push(`${specs.horsepower} hp`);
+                if (specs.condition) parts.push(specs.condition);
+                if (typeof specs.accidents === 'number') {
+                    parts.push(specs.accidents === 0 ? 'no accidents' : `${specs.accidents} accident${specs.accidents === 1 ? '' : 's'}`);
+                }
+                if (typeof specs.owners === 'number') parts.push(`${specs.owners} owner${specs.owners === 1 ? '' : 's'}`);
+                return parts.join(' · ');
+            },
+            carDescriptionLines(facts, indent) {
+                const out = [];
+                const specs = this.carSpecsLine(facts);
+                if (specs) out.push(`${indent}${specs}`);
+                const detail = this.carDetailLine(facts);
+                if (detail) out.push(`${indent}${detail}`);
+                return out;
+            },
+            formatRecommendation(data) {
+                const lines = [];
+                if (data.summary) lines.push(data.summary, '');
+                const cars = Array.isArray(data.cars) ? data.cars : [];
+                if (cars.length === 0) {
+                    if (lines.length === 0) lines.push('No matching cars found.');
+                } else {
+                    cars.forEach((c, i) => {
+                        lines.push(`${i + 1}. ${this.carHeading(c.facts)}`);
+                        lines.push(...this.carDescriptionLines(c.facts, '   '));
+                        if (c.why_recommended) lines.push(`   Why: ${c.why_recommended}`);
+                        if (c.trade_offs) lines.push(`   Trade-offs: ${c.trade_offs}`);
+                        lines.push('');
+                    });
+                }
+                if (data.context_notes) lines.push(data.context_notes);
+                return lines.join('\n').trim();
+            },
+            formatComparison(data) {
+                const lines = [];
+                if (data.verdict) lines.push(data.verdict, '');
+                const contenders = Array.isArray(data.contenders) ? data.contenders : [];
+                contenders.forEach((c, i) => {
+                    const winner = c.facts && c.facts.id === data.recommended_car_id ? '  ★' : '';
+                    lines.push(`${i + 1}. ${this.carHeading(c.facts)}${winner}`);
+                    lines.push(...this.carDescriptionLines(c.facts, '   '));
+                    if (c.strengths) lines.push(`   Strengths: ${c.strengths}`);
+                    if (c.weaknesses) lines.push(`   Weaknesses: ${c.weaknesses}`);
+                    if (c.best_for) lines.push(`   Best for: ${c.best_for}`);
+                    lines.push('');
+                });
+                if (data.context_notes) lines.push(data.context_notes);
+                return lines.join('\n').trim();
+            },
+            formatPriceCheck(data) {
+                const inner = data?.Verdict ?? data?.Defense ?? data;
+                if (!inner) return '';
+                const lines = [];
+                const target = inner.target;
+                const asked = this.usd(inner.asked_price);
+                if (target && (target.make || target.model)) {
+                    lines.push(`Target: ${this.carHeading(target)}`);
+                    lines.push(...this.carDescriptionLines(target, '        '));
+                }
+                if (asked) lines.push(`Asked price: ${asked}`);
+                if (inner.verdict) {
+                    let band = '';
+                    if (inner.fair_range_low && inner.fair_range_high) {
+                        band = ` (fair range: ${this.usd(inner.fair_range_low)}–${this.usd(inner.fair_range_high)})`;
+                    }
+                    lines.push(`Verdict: ${inner.verdict}${band}`);
+                }
+                if (inner.reasoning) lines.push('', inner.reasoning);
+                if (inner.defense) lines.push('', inner.defense);
+                const supporting = Array.isArray(inner.supporting_factors) ? inner.supporting_factors : [];
+                if (supporting.length) {
+                    lines.push('', 'Supporting factors:');
+                    supporting.forEach(s => lines.push(`  • ${s}`));
+                }
+                const concerns = Array.isArray(inner.concerns) ? inner.concerns : [];
+                if (concerns.length) {
+                    lines.push('', 'Concerns:');
+                    concerns.forEach(s => lines.push(`  • ${s}`));
+                }
+                const comparables = Array.isArray(inner.comparables) ? inner.comparables : [];
+                if (comparables.length) {
+                    lines.push('', 'Comparables:');
+                    comparables.forEach((c, i) => {
+                        lines.push(`${i + 1}. ${this.carHeading(c.facts)}`);
+                        lines.push(...this.carDescriptionLines(c.facts, '   '));
+                        if (c.why_useful_comparable) lines.push(`   Why useful: ${c.why_useful_comparable}`);
+                        if (c.how_it_differs) lines.push(`   How it differs: ${c.how_it_differs}`);
+                    });
+                }
+                if (inner.context_notes) lines.push('', inner.context_notes);
+                return lines.join('\n').trim();
+            },
+            formatBuckets(data) {
+                const lines = [];
+                if (data.summary) lines.push(data.summary, '');
+                const buckets = Array.isArray(data.buckets) ? data.buckets : [];
+                buckets.forEach((b, i) => {
+                    const heading = b.category_key
+                        ? b.category_key.replaceAll('::', ' · ')
+                        : (b.title || 'Category');
+                    lines.push(`${i + 1}. ${heading}`);
+                    const metricRows = this.formatStats(b.stats);
+                    metricRows.forEach(r => lines.push(`   ${r}`));
+                    if (b.summary) {
+                        if (metricRows.length) lines.push('');
+                        lines.push(`   ${b.summary}`);
+                    }
+                    lines.push('');
+                });
+                return lines.join('\n').trim();
+            },
+            formatStats(raw) {
+                if (!raw) return [];
+                const s = safeParseJson(raw, null);
+                if (s === null && typeof raw === 'string') return [raw];
+                if (!s || typeof s !== 'object') return [];
+                const rows = [];
+                if (typeof s.count === 'number') {
+                    rows.push(['Listings', String(s.count)]);
+                }
+                const pmin = s.price?.min, pmax = s.price?.max, pavg = s.price?.avg;
+                if (typeof pmin === 'number' && typeof pmax === 'number') {
+                    let p = pmin === pmax ? this.usd(pmin) : `${this.usd(pmin)}–${this.usd(pmax)}`;
+                    if (pmin !== pmax && typeof pavg === 'number') p += ` (avg ${this.usd(pavg)})`;
+                    rows.push(['Price', p]);
+                }
+                const ymin = s.year?.min, ymax = s.year?.max;
+                if (typeof ymin === 'number' && typeof ymax === 'number') {
+                    rows.push(['Year', ymin === ymax ? `${ymin}` : `${ymin}–${ymax}`]);
+                }
+                const mi = this.mileage(s.mileage?.avg);
+                if (mi) rows.push(['Mileage', `avg ${mi}`]);
+                const valuesOf = (obj) => obj ? Object.entries(obj).map(([k, v]) => `${k} (${v})`) : [];
+                const models = valuesOf(s.make_model);
+                if (models.length) rows.push(['Models', models.join(', ')]);
+                const drives = valuesOf(s.drive_train);
+                if (drives.length) rows.push(['Drivetrain', drives.join(', ')]);
+                if (!rows.length) return [];
+                const labelWidth = Math.max(...rows.map(([l]) => l.length));
+                return rows.map(([label, value]) => `${label}:${' '.repeat(labelWidth - label.length + 2)}${value}`);
+            },
+            ttsCleanText(s) {
+                if (!s) return '';
+                return s
+                    .replace(/\$([\d,]+)/g, '$1 dollars')
+                    .replace(/(\d+)\s*\/\s*(\d+)\s*mpg/gi, '$1 city, $2 highway mpg')
+                    .replace(/\bmi\b/gi, 'miles')
+                    .replace(/\bcu ft\b/gi, 'cubic feet')
+                    .replace(/[—–]/g, ', ')
+                    .replace(/\s*[·•★]\s*/g, ', ')
+                    .replace(/\n+/g, '. ')
+                    .replace(/[^a-zA-Z0-9 .,!?'-]/g, ' ')
+                    .replace(/\s{2,}/g, ' ')
+                    .trim();
+            },
+            stopSpeaking() {
+                this.ttsActiveSources.forEach(src => { try { src.stop(); } catch (e) {} });
+                this.ttsActiveSources = [];
+                this.ttsNextStartAt = 0;
+                if (this.ttsAudioCtx) {
+                    try { this.ttsAudioCtx.close(); } catch (e) {}
+                    this.ttsAudioCtx = null;
+                }
+                this.speakingIndex = -1;
+            },
+            toggleAutoSpeak() {
+                this.autoSpeak = !this.autoSpeak;
+                try { localStorage.setItem(AUTOSPEAK_KEY, this.autoSpeak ? '1' : '0'); } catch (e) {}
+                if (!this.autoSpeak) this.stopSpeaking();
+            },
+            async toggleSpeak(index) {
+                if (this.speakingIndex === index) { this.stopSpeaking(); return; }
+                if (!this.ttsReady) return;
+                const msg = this.messages[index];
+                if (!msg) return;
+                const text = this.ttsCleanText(msg.content);
+                if (!text) return;
+
+                this.stopSpeaking();
+                this.speakingIndex = index;
+                const AC = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AC();
+                this.ttsAudioCtx = ctx;
+                this.ttsNextStartAt = ctx.currentTime + 0.05;
+
+                const onChunk = (samples, sampleRate) => {
+                    if (this.ttsAudioCtx !== ctx) return;
+                    const buf = ctx.createBuffer(1, samples.length, sampleRate);
+                    buf.copyToChannel(samples, 0);
+                    const src = ctx.createBufferSource();
+                    src.buffer = buf;
+                    src.connect(ctx.destination);
+                    const startAt = Math.max(this.ttsNextStartAt, ctx.currentTime + 0.02);
+                    src.start(startAt);
+                    this.ttsNextStartAt = startAt + buf.duration;
+                    this.ttsActiveSources.push(src);
+                };
+
+                try {
+                    await getRagWorker().speak(text, onChunk);
+                    if (this.ttsAudioCtx !== ctx) return;
+                    const finalStop = this.ttsNextStartAt - ctx.currentTime;
+                    setTimeout(() => { if (this.ttsAudioCtx === ctx) this.stopSpeaking(); }, Math.max(0, finalStop * 1000) + 100);
+                } catch (e) {
+                    console.error('[tts] generation failed:', e);
+                    if (this.ttsAudioCtx === ctx) this.stopSpeaking();
+                    this.error = 'Could not generate speech.';
+                }
+            },
+            preloadModelsIdle() {
+                const ric = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500));
+                ric(() => {
+                    const w = getRagWorker();
+                    w.loadStt().then(
+                        () => { this.sttReady = true; },
+                        (e) => { console.warn('[stt] preload failed:', e); }
+                    );
+                    w.loadTts().then(
+                        () => { this.ttsReady = true; },
+                        (e) => { console.warn('[tts] preload failed:', e); }
+                    );
+                });
+            },
+            scrollToBottom() {
+                this.$nextTick(() => {
+                    if (this.$refs.messages) {
+                        this.$refs.messages.scrollTop = this.$refs.messages.scrollHeight;
+                    }
+                });
+            },
+            formatTime(ts) {
+                if (!ts) return '';
+                const d = new Date(ts);
+                return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            },
+            pushRefusal(content) {
+                this.messages.push({ role: 'assistant', content, kind: 'refused', timestamp: Date.now() });
+                this.scrollToBottom();
+            },
+            async send() {
+                const text = this.input.trim();
+                if (!text || this.loading) return;
+                this.error = '';
+                this.messages.push({ role: 'user', content: text, kind: 'plain', timestamp: Date.now() });
+                this.input = '';
+                this.loading = true;
+                this.scrollToBottom();
+                try {
+                    const body = { query: text };
+                    if (this.sessionId) body.session_id = this.sessionId;
+                    const resp = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body),
+                    });
+                    if (!resp.ok) {
+                        let detail = 'The chat service is unavailable. Please try again.';
+                        try {
+                            const err = await resp.json();
+                            if (err && err.type === 'rate_limited') {
+                                detail = 'Too many requests right now. Please wait a moment and try again.';
+                            } else if (err && err.detail) {
+                                detail = err.detail;
+                            }
+                        } catch (e) {}
+                        this.pushRefusal(detail);
+                        return;
+                    }
+                    const result = await resp.json();
+                    if (result && result.session_id) {
+                        this.sessionId = result.session_id;
+                        try { localStorage.setItem(STORAGE_KEY, this.sessionId); } catch (e) {}
+                    }
+                    this.messages.push({ ...this.renderAssistant(result.output), timestamp: Date.now() });
+                    this.scrollToBottom();
+                    if (this.autoSpeak && this.ttsReady) {
+                        this.toggleSpeak(this.messages.length - 1);
+                    }
+                } catch (e) {
+                    console.error('Chat request failed:', e);
+                    this.pushRefusal('Could not reach the chat service. Please try again.');
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async resetSession() {
+                if (this.loading) return;
+                this.stopSpeaking();
+                const id = this.sessionId;
+                this.messages = [];
+                this.sessionId = null;
+                this.error = '';
+                try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+                if (id) {
+                    try {
+                        await fetch('/api/chat/sessions/' + encodeURIComponent(id), { method: 'DELETE' });
+                    } catch (e) {}
+                }
+            },
+            async toggleMic() {
+                if (this.recording) {
+                    await this.finishRecording();
+                    return;
+                }
+                this.error = '';
+                this.inputBeforeSpeech = this.input;
+
+                try {
+                    await getRagWorker().loadStt();
+                } catch (e) {
+                    console.error('Model load failed:', e);
+                    this.error = 'Could not load voice model. Please type your message.';
+                    return;
+                }
+
+                try {
+                    this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                } catch (e) {
+                    console.error('Mic permission failed:', e);
+                    this.error = 'Microphone permission denied. Allow mic access in your browser settings.';
+                    return;
+                }
+
+                this.recording = true;
+                this.statusText = 'Listening...';
+                this.recordedChunks = [];
+                this.speechStarted = false;
+
+                this.mediaRecorder = new MediaRecorder(this.mediaStream);
+                this.mediaRecorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) this.recordedChunks.push(e.data);
+                };
+                this.mediaRecorder.start();
+
+                const AC = window.AudioContext || window.webkitAudioContext;
+                this.audioCtx = new AC();
+                const source = this.audioCtx.createMediaStreamSource(this.mediaStream);
+                const analyser = this.audioCtx.createAnalyser();
+                analyser.fftSize = 1024;
+                source.connect(analyser);
+
+                const buf = new Float32Array(analyser.fftSize);
+                const SPEECH_RMS = 0.02;
+                const SILENCE_MS = 1000;
+                const MAX_RECORDING_MS = 30000;
+                let lastVoiceAt = Date.now();
+                const startedAt = Date.now();
+
+                const tick = () => {
+                    if (!this.recording) return;
+                    analyser.getFloatTimeDomainData(buf);
+                    let sum = 0;
+                    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+                    const rms = Math.sqrt(sum / buf.length);
+
+                    if (rms > SPEECH_RMS) {
+                        lastVoiceAt = Date.now();
+                        if (!this.speechStarted) {
+                            this.speechStarted = true;
+                            this.statusText = 'Listening...';
+                        }
+                    }
+
+                    const now = Date.now();
+                    const sinceVoice = now - lastVoiceAt;
+                    if (this.speechStarted && sinceVoice > SILENCE_MS) {
+                        this.finishRecording();
+                        return;
+                    }
+                    if (now - startedAt > MAX_RECORDING_MS) {
+                        this.finishRecording();
+                        return;
+                    }
+                    requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
+            },
+            async finishRecording() {
+                if (!this.recording) return;
+                this.recording = false;
+
+                const recorder = this.mediaRecorder;
+                const stream = this.mediaStream;
+                const ctx = this.audioCtx;
+                this.mediaRecorder = null;
+                this.mediaStream = null;
+                this.audioCtx = null;
+
+                if (recorder && recorder.state !== 'inactive') {
+                    await new Promise((resolve) => {
+                        recorder.onstop = resolve;
+                        try { recorder.stop(); } catch (e) { resolve(); }
+                    });
+                }
+                if (stream) stream.getTracks().forEach(t => t.stop());
+
+                if (!this.speechStarted || this.recordedChunks.length === 0) {
+                    this.statusText = '';
+                    if (ctx) try { await ctx.close(); } catch (e) {}
+                    return;
+                }
+
+                this.transcribing = true;
+                this.statusText = 'Transcribing...';
+                try {
+                    const blob = new Blob(this.recordedChunks, { type: 'audio/webm' });
+                    const arrayBuffer = await blob.arrayBuffer();
+                    const decodeCtx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+                    const audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
+                    const float32 = this.toMono16k(audioBuffer);
+                    try { await decodeCtx.close(); } catch (e) {}
+
+                    const text = await getRagWorker().transcribe(float32);
+                    if (text) {
+                        const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
+                        this.input = (prefix + text).trim();
+                        this.inputBeforeSpeech = this.input;
+                    }
+                } catch (e) {
+                    console.error('Transcription failed:', e);
+                    this.error = 'Transcription failed. Please type your message.';
+                } finally {
+                    this.transcribing = false;
+                    this.statusText = '';
+                    this.recordedChunks = [];
+                }
+            },
+            toMono16k(audioBuffer) {
+                const channels = audioBuffer.numberOfChannels;
+                const inSampleRate = audioBuffer.sampleRate;
+                const targetRate = 16000;
+                const inLen = audioBuffer.length;
+
+                const mono = new Float32Array(inLen);
+                if (channels === 1) {
+                    mono.set(audioBuffer.getChannelData(0));
+                } else {
+                    const ch0 = audioBuffer.getChannelData(0);
+                    const ch1 = audioBuffer.getChannelData(1);
+                    for (let i = 0; i < inLen; i++) mono[i] = (ch0[i] + ch1[i]) / 2;
+                }
+
+                if (inSampleRate === targetRate) return mono;
+                const ratio = inSampleRate / targetRate;
+                const outLen = Math.floor(inLen / ratio);
+                const out = new Float32Array(outLen);
+                for (let i = 0; i < outLen; i++) {
+                    const idx = i * ratio;
+                    const lo = Math.floor(idx);
+                    const hi = Math.min(lo + 1, inLen - 1);
+                    const frac = idx - lo;
+                    out[i] = mono[lo] * (1 - frac) + mono[hi] * frac;
+                }
+                return out;
+            }
+        };
+    }
+
+    function register() {
+        if (window.Alpine && typeof window.Alpine.data === 'function') {
+            window.Alpine.data('ragChat', ragChatFactory);
+        } else {
+            document.addEventListener('alpine:init', () => {
+                window.Alpine.data('ragChat', ragChatFactory);
+            });
+        }
+    }
+    register();
+</script>
