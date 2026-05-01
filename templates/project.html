@@ -25,6 +25,22 @@
         color: var(--heading);
         text-decoration-color: var(--heading);
     }
+
+    .related-posts {
+        margin-top: 2.5rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--border);
+    }
+
+    .related-posts h2 {
+        font-family: var(--sans);
+        font-size: 0.9rem;
+        font-weight: 400;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-light);
+        margin-bottom: 0.5rem;
+    }
 </style>
 {% endblock %}
 
@@ -41,9 +57,38 @@
 {% endblock %}
 
 {% block detail_body %}
+{% match demo %}
+    {% when Some with (name) %}
+        {% match name.as_str() %}
+            {% when "rag-chat" %}
+                {% include "demos/rag_chat.html" %}
+            {% when _ %}
+        {% endmatch %}
+    {% when None %}
+{% endmatch %}
+
 {% if !content.is_empty() %}
     <div class="post-content">
         {{ content|safe }}
     </div>
+{% endif %}
+
+{% if !related_posts.is_empty() %}
+<section class="related-posts">
+    <h2>Related posts</h2>
+    <ul class="home-list">
+        {% for post in related_posts %}
+        <li class="list-item">
+            <a href="/blog/{{ post.slug }}">
+                <h2>{{ post.title }}</h2>
+                {% if !post.preview.is_empty() %}
+                    <p>{{ post.preview }}</p>
+                {% endif %}
+                <span class="read-more">Read more &rarr;</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
 {% endif %}
 {% endblock %}

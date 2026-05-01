@@ -141,6 +141,8 @@ struct ProjectTemplate {
     content: String,
     link: String,
     tags: Vec<String>,
+    demo: Option<String>,
+    related_posts: Vec<PostSummary>,
 }
 
 pub async fn handle_project(
@@ -152,6 +154,11 @@ pub async fn handle_project(
         Err(_) => return Html("<h1>404 - Not Found</h1>".to_string()),
     };
 
+    let related_posts = state
+        .blog_repo
+        .list_published(1, 100, Some(&slug))
+        .unwrap_or_default();
+
     render(&ProjectTemplate {
         back_url: "/projects/list".to_string(),
         back_label: "projects".to_string(),
@@ -161,6 +168,8 @@ pub async fn handle_project(
         content: markdown_to_html(&project.content),
         link: project.link,
         tags: project.tags,
+        demo: project.demo,
+        related_posts,
     })
 }
 

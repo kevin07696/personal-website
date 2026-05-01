@@ -12,6 +12,7 @@ tags:
 - pgvector
 - llm
 - ai
+demo: rag-chat
 is_published: true
 published_at: 2026-04-08T08:33:27.260746430Z
 updated_at: 2026-04-08T08:33:27.260746430Z

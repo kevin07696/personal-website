@@ -20,6 +20,8 @@ pub struct Project {
     pub image_url: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
+    #[serde(default)]
+    pub demo: Option<String>,
     #[serde(flatten)]
     pub status: PublishStatus,
 }
