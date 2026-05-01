@@ -39,10 +39,10 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
             if !item.status().is_published {
                 continue;
             }
-            if let Some(t) = tag {
-                if !item.tags.iter().any(|x| x == t) {
-                    continue;
-                }
+            if let Some(t) = tag
+                && !item.tags.iter().any(|x| x == t)
+            {
+                continue;
             }
             if matched_count >= skip {
                 let mut item = item;
@@ -105,10 +105,10 @@ impl PublishedReader<Project, Project> for MarkdownProjectRepository {
             if !item.status().is_published {
                 continue;
             }
-            if let Some(t) = tag {
-                if !item.tags.iter().any(|x| x == t) {
-                    continue;
-                }
+            if let Some(t) = tag
+                && !item.tags.iter().any(|x| x == t)
+            {
+                continue;
             }
             if matched_count >= skip {
                 results.push(item);
@@ -256,8 +256,7 @@ fn next_index(content_dir: &Path) -> Result<u16, RepositoryError> {
         Some(name) => {
             let (index, _) = parse_filename(name)?;
             index.checked_add(1).ok_or_else(|| {
-                RepositoryError::InOut(io::Error::new(
-                    io::ErrorKind::Other,
+                RepositoryError::InOut(io::Error::other(
                     "index overflow: maximum entries reached",
                 ))
             })
@@ -343,8 +342,7 @@ mod tests {
 
     #[test]
     fn parse_filename_cases() {
-        let cases: Vec<(&str, Result<(u16, &str), &str>)> = vec![
-            // valid index and slug
+        let cases = vec![
             ("001_my-post.md", Ok((1, "my-post"))),
             // index is greater than u16
             ("65536_my-post.md", Err("InOut")),
@@ -362,11 +360,8 @@ mod tests {
                 Ok(val) => assert_eq!(result.unwrap(), val, "failed for: {input}"),
                 Err(variant) => {
                     let err = result.unwrap_err();
-                    let matches = match (variant, &err) {
-                        ("InOut", RepositoryError::InOut(_)) => true,
-                        _ => false,
-                    };
-                    assert!(matches, "expected {variant} for {input}, got {err:?}");
+                    let is_match = matches!((variant, &err), ("InOut", RepositoryError::InOut(_)));
+                    assert!(is_match, "expected {variant} for {input}, got {err:?}");
                 }
             }
         }
@@ -376,7 +371,7 @@ mod tests {
     fn parse_metadata_cases() {
         let path = Path::new("test.md");
 
-        let cases: Vec<(&str, Result<(&str, &str), &str>)> = vec![
+        let cases = vec![
             // valid: metadata and body
             (
                 "---\ntitle: hello\n---\nbody content",
@@ -398,11 +393,8 @@ mod tests {
                 Ok(val) => assert_eq!(result.unwrap(), val, "failed for: {input}"),
                 Err(variant) => {
                     let err = result.unwrap_err();
-                    let matches = match (variant, &err) {
-                        ("InOut", RepositoryError::InOut(_)) => true,
-                        _ => false,
-                    };
-                    assert!(matches, "expected {variant} for {input}, got {err:?}");
+                    let is_match = matches!((variant, &err), ("InOut", RepositoryError::InOut(_)));
+                    assert!(is_match, "expected {variant} for {input}, got {err:?}");
                 }
             }
         }
