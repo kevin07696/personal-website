@@ -128,6 +128,20 @@
             transition: color 0.15s;
         }
 
+        .theme-icon {
+            display: none;
+            width: 16px;
+            height: 16px;
+            vertical-align: middle;
+            transform: translateY(-1px);
+        }
+
+        .theme-toggle[data-state="auto"] .theme-icon--auto,
+        .theme-toggle[data-state="light"] .theme-icon--light,
+        .theme-toggle[data-state="dark"] .theme-icon--dark {
+            display: inline-block;
+        }
+
         .theme-toggle:hover { color: var(--heading); }
 
         /* ── Main ───────────────────────────── */
@@ -339,8 +353,25 @@
         <div class="nav-links">
             <a href="/blog/list">Blog</a>
             <a href="/projects/list">Projects</a>
-            <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
-                <span id="theme-icon">&#9790;</span>
+            <button class="theme-toggle" data-state="auto" onclick="toggleTheme()" aria-label="Theme: auto">
+                <svg class="theme-icon theme-icon--auto" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>
+                </svg>
+                <svg class="theme-icon theme-icon--light" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/>
+                    <line x1="12" y1="2" x2="12" y2="5"/>
+                    <line x1="12" y1="19" x2="12" y2="22"/>
+                    <line x1="2" y1="12" x2="5" y2="12"/>
+                    <line x1="19" y1="12" x2="22" y2="12"/>
+                    <line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/>
+                    <line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/>
+                    <line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/>
+                    <line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/>
+                </svg>
+                <svg class="theme-icon theme-icon--dark" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="currentColor"/>
+                </svg>
             </button>
         </div>
     </nav>
@@ -348,20 +379,23 @@
         {% block content %}{% endblock %}
     </main>
     <script>
-        function getTheme(){return localStorage.getItem('theme')||'auto'}
+        var LABELS={auto:'Theme: auto',light:'Theme: light',dark:'Theme: dark'};
+        var NEXT={auto:'light',light:'dark',dark:'auto'};
+        function getTheme(){var t=localStorage.getItem('theme');return t in LABELS?t:'auto'}
         function applyTheme(t){
             if(t==='auto')document.documentElement.removeAttribute('data-theme');
             else document.documentElement.setAttribute('data-theme',t);
-            var i=document.getElementById('theme-icon');
-            if(i){var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);i.textContent=d?'\u2600':'\u263E'}
+            var b=document.querySelector('.theme-toggle');
+            if(b){b.setAttribute('data-state',t);b.setAttribute('aria-label',LABELS[t]);}
         }
         function toggleTheme(){
-            var c=getTheme();
-            var d=c==='dark'||(c==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);
-            var n=d?'light':'dark';
-            localStorage.setItem('theme',n);applyTheme(n);
+            var n=NEXT[getTheme()];
+            localStorage.setItem('theme',n);
+            applyTheme(n);
         }
         applyTheme(getTheme());
+        var mq=matchMedia('(prefers-color-scheme:dark)');
+        if(mq.addEventListener)mq.addEventListener('change',function(){if(getTheme()==='auto')applyTheme('auto')});
         document.querySelectorAll('.nav-links a[href]').forEach(function(a){
             if(location.pathname.startsWith(a.getAttribute('href')))a.classList.add('active');
         });
