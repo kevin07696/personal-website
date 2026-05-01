@@ -1,4 +1,5 @@
 mod adapter;
+mod chat;
 mod domain;
 mod handler;
 mod port;
