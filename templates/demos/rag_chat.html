@@ -486,7 +486,7 @@
                 if (facts.drive_train) parts.push(facts.drive_train);
                 const mi = this.mileage(facts.mileage);
                 if (mi) parts.push(mi);
-                if (facts.city_mpg && facts.highway_mpg) parts.push(`${facts.city_mpg}/${facts.highway_mpg} mpg`);
+                if (facts.city_mpg && facts.highway_mpg) parts.push(`${facts.city_mpg} city / ${facts.highway_mpg} hwy mpg`);
                 if (facts.fuel_type) parts.push(facts.fuel_type);
                 return parts.join(' · ');
             },
@@ -598,9 +598,10 @@
                 if (data.summary) lines.push(data.summary, '');
                 const buckets = Array.isArray(data.buckets) ? data.buckets : [];
                 buckets.forEach((b, i) => {
-                    const heading = b.category_key
-                        ? b.category_key.replaceAll('::', ' · ')
-                        : (b.title || 'Category');
+                    const keyParts = b.category_key ? b.category_key.replaceAll('::', ', ') : '';
+                    const heading = b.title && keyParts
+                        ? `${b.title} — ${keyParts}`
+                        : (b.title || keyParts || 'Category');
                     lines.push(`${i + 1}. ${heading}`);
                     const metricRows = this.formatStats(b.stats);
                     metricRows.forEach(r => lines.push(`   ${r}`));
@@ -618,26 +619,72 @@
                 if (s === null && typeof raw === 'string') return [raw];
                 if (!s || typeof s !== 'object') return [];
                 const rows = [];
-                if (typeof s.count === 'number') {
-                    rows.push(['Listings', String(s.count)]);
-                }
+
+                const range = (mm) => {
+                    if (!mm || typeof mm.min !== 'number' || typeof mm.max !== 'number') return null;
+                    if (mm.min === 0 && mm.max === 0) return null;
+                    return mm.min === mm.max ? String(mm.min) : `${mm.min}–${mm.max}`;
+                };
+                const histogram = (obj) => {
+                    if (!obj || typeof obj !== 'object') return null;
+                    const entries = Object.entries(obj);
+                    return entries.length ? entries.map(([k, v]) => `${k} (${v})`).join(', ') : null;
+                };
+                const list = (arr) => Array.isArray(arr) && arr.length ? arr.join(', ') : null;
+
+                if (typeof s.count === 'number') rows.push(['Listings', String(s.count)]);
+
                 const pmin = s.price?.min, pmax = s.price?.max, pavg = s.price?.avg;
                 if (typeof pmin === 'number' && typeof pmax === 'number') {
                     let p = pmin === pmax ? this.usd(pmin) : `${this.usd(pmin)}–${this.usd(pmax)}`;
                     if (pmin !== pmax && typeof pavg === 'number') p += ` (avg ${this.usd(pavg)})`;
                     rows.push(['Price', p]);
                 }
-                const ymin = s.year?.min, ymax = s.year?.max;
-                if (typeof ymin === 'number' && typeof ymax === 'number') {
-                    rows.push(['Year', ymin === ymax ? `${ymin}` : `${ymin}–${ymax}`]);
-                }
+                const yr = range(s.year);
+                if (yr) rows.push(['Year', yr]);
                 const mi = this.mileage(s.mileage?.avg);
                 if (mi) rows.push(['Mileage', `avg ${mi}`]);
-                const valuesOf = (obj) => obj ? Object.entries(obj).map(([k, v]) => `${k} (${v})`) : [];
-                const models = valuesOf(s.make_model);
-                if (models.length) rows.push(['Models', models.join(', ')]);
-                const drives = valuesOf(s.drive_train);
-                if (drives.length) rows.push(['Drivetrain', drives.join(', ')]);
+
+                const cityRange = range(s.mpg_city);
+                const hwyRange = range(s.mpg_highway);
+                if (cityRange || hwyRange) {
+                    const parts = [];
+                    if (cityRange) parts.push(`${cityRange} city`);
+                    if (hwyRange) parts.push(`${hwyRange} hwy`);
+                    rows.push(['MPG', parts.join(' / ')]);
+                }
+                const hp = range(s.horsepower);
+                if (hp) rows.push(['Horsepower', hp]);
+                const seats = range(s.seats);
+                if (seats) rows.push(['Seats', seats]);
+                const cargo = range(s.cargo_cu_ft);
+                if (cargo) rows.push(['Cargo', `${cargo} cu ft`]);
+
+                const models = histogram(s.make_model);
+                if (models) rows.push(['Models', models]);
+                const condition = histogram(s.condition);
+                if (condition) rows.push(['Condition', condition]);
+                const drives = list(s.drive_train);
+                if (drives) rows.push(['Drivetrain', drives]);
+                const trans = list(s.transmission);
+                if (trans) rows.push(['Transmission', trans]);
+                const trim = list(s.trim);
+                if (trim) rows.push(['Trim', trim]);
+
+                const owners = range(s.owners);
+                if (owners) {
+                    const clean = s.accidents_clean_count;
+                    const total = s.count;
+                    const suffix = (typeof clean === 'number' && typeof total === 'number')
+                        ? ` (clean history: ${clean} of ${total})`
+                        : '';
+                    rows.push(['Owners', `${owners}${suffix}`]);
+                }
+                const colors = list(s.exterior_colors);
+                if (colors) rows.push(['Colors', colors]);
+                const features = list(s.features);
+                if (features) rows.push(['Features', features]);
+
                 if (!rows.length) return [];
                 const labelWidth = Math.max(...rows.map(([l]) => l.length));
                 return rows.map(([label, value]) => `${label}:${' '.repeat(labelWidth - label.length + 2)}${value}`);
@@ -646,7 +693,7 @@
                 if (!s) return '';
                 return s
                     .replace(/\$([\d,]+)/g, '$1 dollars')
-                    .replace(/(\d+)\s*\/\s*(\d+)\s*mpg/gi, '$1 city, $2 highway mpg')
+                    .replace(/\bhwy\b/gi, 'highway')
                     .replace(/\bmi\b/gi, 'miles')
                     .replace(/\bcu ft\b/gi, 'cubic feet')
                     .replace(/[—–]/g, ', ')
