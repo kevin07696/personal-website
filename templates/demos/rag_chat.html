@@ -337,7 +337,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=17-tts-cleanup-vad';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=18-close-mic-ctx';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
@@ -1142,10 +1142,10 @@
                     });
                 }
                 if (stream) stream.getTracks().forEach(t => t.stop());
+                if (ctx) try { await ctx.close(); } catch (e) {}
 
                 if (!this.speechStarted || this.recordedChunks.length === 0) {
                     this.statusText = '';
-                    if (ctx) try { await ctx.close(); } catch (e) {}
                     return;
                 }
 
@@ -1155,7 +1155,7 @@
                     const blobType = (recorder && recorder.mimeType) || (this.recordedChunks[0] && this.recordedChunks[0].type) || 'audio/webm';
                     const blob = new Blob(this.recordedChunks, { type: blobType });
                     const arrayBuffer = await blob.arrayBuffer();
-                    const decodeCtx = ctx || new AC();
+                    const decodeCtx = new AC();
                     const audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
                     const float32 = this.toMono16k(audioBuffer);
                     try { await decodeCtx.close(); } catch (e) {}
