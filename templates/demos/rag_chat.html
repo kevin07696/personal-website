@@ -4,8 +4,7 @@
             type="button"
             class="rag-chat__autospeak"
             :class="{ 'rag-chat__autospeak--on': autoSpeak }"
-            :disabled="!ttsReady"
-            :title="ttsReady ? (autoSpeak ? 'Auto-speak responses: on' : 'Auto-speak responses: off') : 'Voice loading…'"
+            :title="autoSpeak ? 'Auto-speak responses: on' : 'Auto-speak responses: off'"
             @click="toggleAutoSpeak()"
             aria-label="Toggle auto-speak">
             <svg x-show="autoSpeak" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -36,8 +35,6 @@
                             class="rag-chat__speak"
                             x-show="msg.role === 'assistant'"
                             :class="{ 'rag-chat__speak--active': speakingIndex === i }"
-                            :disabled="!ttsReady"
-                            :title="ttsReady ? '' : 'Voice loading…'"
                             @click="toggleSpeak(i)"
                             :aria-label="speakingIndex === i ? 'Stop reading' : 'Read aloud'">
                             <svg x-show="speakingIndex !== i" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -83,8 +80,7 @@
                 class="rag-chat__mic"
                 :class="{ 'rag-chat__mic--active': recording, 'rag-chat__mic--busy': transcribing }"
                 @click="toggleMic()"
-                :disabled="!sttReady || loading || transcribing"
-                :title="sttReady ? '' : 'Voice input loading…'"
+                :disabled="loading || transcribing"
                 :aria-label="recording ? 'Stop recording' : 'Start voice input'">
                 <svg x-show="!transcribing" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
@@ -335,7 +331,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=5-piper-warm';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=6-mobile';
     function safeParseJson(raw, fallback) {
         if (!raw) return fallback;
         if (typeof raw === 'object') return raw;
@@ -343,9 +339,17 @@
     }
     let workerInstance = null;
     let workerNextId = 0;
+    let workerInitError = null;
     function getRagWorker() {
         if (workerInstance) return workerInstance;
-        const w = new Worker(WORKER_URL, { type: 'module' });
+        if (workerInitError) throw workerInitError;
+        let w;
+        try {
+            w = new Worker(WORKER_URL, { type: 'module' });
+        } catch (e) {
+            workerInitError = new Error('Voice unavailable on this browser: ' + (e?.message || e));
+            throw workerInitError;
+        }
         const handlers = new Map();
         const lifecycle = { sttLoaded: null, ttsLoaded: null, sttProgress: null, ttsProgress: null };
         w.onmessage = (e) => {
@@ -414,6 +418,7 @@
             mediaStream: null,
             audioCtx: null,
             mediaRecorder: null,
+            recorderMime: '',
             speechStarted: false,
             recordedChunks: [],
             sessionId: null,
@@ -720,18 +725,48 @@
             },
             async toggleSpeak(index) {
                 if (this.speakingIndex === index) { this.stopSpeaking(); return; }
-                if (!this.ttsReady) return;
                 const msg = this.messages[index];
                 if (!msg) return;
                 const text = this.ttsCleanText(msg.content);
                 if (!text) return;
 
                 this.stopSpeaking();
+                this.error = '';
                 this.speakingIndex = index;
+
+                let worker;
+                try {
+                    worker = getRagWorker();
+                } catch (e) {
+                    this.speakingIndex = -1;
+                    this.error = e.message || 'Voice not available.';
+                    return;
+                }
+
                 const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) {
+                    this.speakingIndex = -1;
+                    this.error = 'Audio not supported on this browser.';
+                    return;
+                }
                 const ctx = new AC();
+                try { await ctx.resume(); } catch (e) {}
                 this.ttsAudioCtx = ctx;
                 this.ttsNextStartAt = ctx.currentTime + 0.05;
+
+                if (!this.ttsReady) {
+                    this.statusText = 'Loading voice…';
+                    try {
+                        await worker.loadTts((p) => { this.statusText = `Loading voice… ${p}%`; });
+                        this.ttsReady = true;
+                        this.statusText = '';
+                    } catch (e) {
+                        this.statusText = '';
+                        if (this.ttsAudioCtx === ctx) this.stopSpeaking();
+                        this.error = 'Voice model failed to load: ' + (e?.message || e);
+                        return;
+                    }
+                }
 
                 const onChunk = (samples, sampleRate) => {
                     if (this.ttsAudioCtx !== ctx) return;
@@ -747,20 +782,29 @@
                 };
 
                 try {
-                    await getRagWorker().speak(text, onChunk);
+                    await worker.speak(text, onChunk);
                     if (this.ttsAudioCtx !== ctx) return;
                     const finalStop = this.ttsNextStartAt - ctx.currentTime;
                     setTimeout(() => { if (this.ttsAudioCtx === ctx) this.stopSpeaking(); }, Math.max(0, finalStop * 1000) + 100);
                 } catch (e) {
                     console.error('[tts] generation failed:', e);
                     if (this.ttsAudioCtx === ctx) this.stopSpeaking();
-                    this.error = 'Could not generate speech.';
+                    this.error = 'Could not generate speech: ' + (e?.message || e);
+                }
+            },
+            isMobileViewport() {
+                try {
+                    return window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 700;
+                } catch (e) {
+                    return false;
                 }
             },
             preloadModelsIdle() {
+                if (this.isMobileViewport()) return;
                 const ric = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500));
                 ric(() => {
-                    const w = getRagWorker();
+                    let w;
+                    try { w = getRagWorker(); } catch (e) { return; }
                     w.loadStt().then(
                         () => { this.sttReady = true; },
                         (e) => { console.warn('[stt] preload failed:', e); }
@@ -855,12 +899,30 @@
                 this.error = '';
                 this.inputBeforeSpeech = this.input;
 
-                try {
-                    await getRagWorker().loadStt();
-                } catch (e) {
-                    console.error('Model load failed:', e);
-                    this.error = 'Could not load voice model. Please type your message.';
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    this.error = 'Microphone not supported on this browser.';
                     return;
+                }
+
+                let worker;
+                try {
+                    worker = getRagWorker();
+                } catch (e) {
+                    this.error = e.message || 'Voice input not available on this browser.';
+                    return;
+                }
+
+                if (!this.sttReady) {
+                    this.statusText = 'Loading voice model…';
+                    try {
+                        await worker.loadStt((p) => { this.statusText = `Loading voice model… ${p}%`; });
+                        this.sttReady = true;
+                        this.statusText = '';
+                    } catch (e) {
+                        this.statusText = '';
+                        this.error = 'Voice model failed to load: ' + (e?.message || e);
+                        return;
+                    }
                 }
 
                 try {
@@ -876,7 +938,18 @@
                 this.recordedChunks = [];
                 this.speechStarted = false;
 
-                this.mediaRecorder = new MediaRecorder(this.mediaStream);
+                const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', ''];
+                let chosenMime = '';
+                for (const m of mimeCandidates) {
+                    if (!m || (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m))) {
+                        chosenMime = m;
+                        break;
+                    }
+                }
+                this.recorderMime = chosenMime;
+                this.mediaRecorder = chosenMime
+                    ? new MediaRecorder(this.mediaStream, { mimeType: chosenMime })
+                    : new MediaRecorder(this.mediaStream);
                 this.mediaRecorder.ondataavailable = (e) => {
                     if (e.data && e.data.size > 0) this.recordedChunks.push(e.data);
                 };
@@ -953,7 +1026,8 @@
                 this.transcribing = true;
                 this.statusText = 'Transcribing...';
                 try {
-                    const blob = new Blob(this.recordedChunks, { type: 'audio/webm' });
+                    const blobType = this.recorderMime || (this.recordedChunks[0] && this.recordedChunks[0].type) || 'audio/webm';
+                    const blob = new Blob(this.recordedChunks, { type: blobType });
                     const arrayBuffer = await blob.arrayBuffer();
                     const decodeCtx = ctx || new (window.AudioContext || window.webkitAudioContext)();
                     const audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
