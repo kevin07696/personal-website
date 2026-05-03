@@ -331,7 +331,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=6-mobile';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=7-native-stt';
     function safeParseJson(raw, fallback) {
         if (!raw) return fallback;
         if (typeof raw === 'object') return raw;
@@ -421,6 +421,7 @@
             recorderMime: '',
             speechStarted: false,
             recordedChunks: [],
+            nativeRecognizer: null,
             sessionId: null,
             speakingIndex: -1,
             sttReady: false,
@@ -891,12 +892,87 @@
                     } catch (e) {}
                 }
             },
+            useNativeStt() {
+                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                return !!SR && this.isMobileViewport();
+            },
+            startNativeStt() {
+                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SR) {
+                    this.error = 'Voice input not supported on this browser.';
+                    return;
+                }
+                this.error = '';
+                this.inputBeforeSpeech = this.input;
+
+                const rec = new SR();
+                rec.lang = 'en-US';
+                rec.interimResults = true;
+                rec.continuous = false;
+                rec.maxAlternatives = 1;
+
+                let finalText = '';
+                rec.onresult = (e) => {
+                    let interim = '';
+                    for (let i = e.resultIndex; i < e.results.length; i++) {
+                        const r = e.results[i];
+                        if (r.isFinal) finalText += r[0].transcript;
+                        else interim += r[0].transcript;
+                    }
+                    const live = (finalText + interim).trim();
+                    const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
+                    this.input = (prefix + live).trim();
+                };
+                rec.onerror = (e) => {
+                    this.recording = false;
+                    this.statusText = '';
+                    this.nativeRecognizer = null;
+                    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                        this.error = 'Microphone permission denied. Allow mic access in your browser settings.';
+                    } else if (e.error === 'no-speech') {
+                        this.error = '';
+                    } else {
+                        this.error = 'Voice input failed: ' + e.error;
+                    }
+                };
+                rec.onend = () => {
+                    this.recording = false;
+                    this.statusText = '';
+                    this.nativeRecognizer = null;
+                    const settled = (finalText || this.input).trim();
+                    if (settled) this.inputBeforeSpeech = settled;
+                };
+
+                this.nativeRecognizer = rec;
+                this.recording = true;
+                this.statusText = 'Listening...';
+                try {
+                    rec.start();
+                } catch (e) {
+                    this.recording = false;
+                    this.statusText = '';
+                    this.nativeRecognizer = null;
+                    this.error = 'Could not start voice input: ' + (e?.message || e);
+                }
+            },
+            stopNativeStt() {
+                const rec = this.nativeRecognizer;
+                if (!rec) return;
+                try { rec.stop(); } catch (e) {}
+            },
             async toggleMic() {
                 if (this.recording) {
+                    if (this.nativeRecognizer) { this.stopNativeStt(); return; }
                     await this.finishRecording();
                     return;
                 }
                 this.error = '';
+
+                if (this.useNativeStt()) {
+                    this.startNativeStt();
+                    return;
+                }
+
                 this.inputBeforeSpeech = this.input;
 
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
