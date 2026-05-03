@@ -68,13 +68,16 @@
     </div>
     <form class="rag-chat__form" @submit.prevent="send()">
         <div class="rag-chat__input-wrap">
-            <input
-                type="text"
+            <textarea
                 x-model="input"
+                x-ref="inputArea"
+                @input="autoGrowInput()"
+                @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); send(); }"
                 placeholder="What kind of car are you looking for?"
                 :disabled="loading"
                 maxlength="500"
-                required>
+                rows="1"
+                required></textarea>
             <button
                 type="button"
                 class="rag-chat__mic"
@@ -186,6 +189,7 @@
     }
     .rag-chat__form {
         display: flex;
+        align-items: flex-end;
         gap: 0.5rem;
         padding: 0.75rem;
         border-top: 1px solid var(--border);
@@ -194,9 +198,9 @@
         flex: 1;
         position: relative;
         display: flex;
-        align-items: center;
+        align-items: stretch;
     }
-    .rag-chat__form input {
+    .rag-chat__form textarea {
         flex: 1;
         padding: 0.5rem 2.5rem 0.5rem 0.75rem;
         background: var(--bg);
@@ -205,8 +209,12 @@
         color: var(--text);
         font-family: inherit;
         font-size: 0.95rem;
+        line-height: 1.4;
+        resize: none;
+        max-height: 8.5rem;
+        overflow-y: auto;
     }
-    .rag-chat__form input:focus { outline: 1px solid var(--green); }
+    .rag-chat__form textarea:focus { outline: 1px solid var(--green); }
     .rag-chat__form button {
         padding: 0.5rem 1rem;
         background: var(--heading);
@@ -221,8 +229,7 @@
     .rag-chat__mic {
         position: absolute;
         right: 0.35rem;
-        top: 50%;
-        transform: translateY(-50%);
+        bottom: 0.3rem;
         background: transparent !important;
         color: var(--text-mid) !important;
         border: none !important;
@@ -331,7 +338,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=12-native-tts';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=13-textarea';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const SS = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
@@ -863,6 +870,14 @@
                     }
                 });
             },
+            autoGrowInput() {
+                this.$nextTick(() => {
+                    const el = this.$refs.inputArea;
+                    if (!el) return;
+                    el.style.height = 'auto';
+                    el.style.height = el.scrollHeight + 'px';
+                });
+            },
             formatTime(ts) {
                 if (!ts) return '';
                 const d = new Date(ts);
@@ -878,6 +893,7 @@
                 this.error = '';
                 this.messages.push({ role: 'user', content: text, kind: 'plain', timestamp: Date.now() });
                 this.input = '';
+                this.autoGrowInput();
                 this.loading = true;
                 this.scrollToBottom();
                 try {
@@ -965,7 +981,10 @@
                     const live = (finalText + interim).trim();
                     const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
                     const next = (prefix + live).trim();
-                    if (next !== this.input) this.input = next;
+                    if (next !== this.input) {
+                        this.input = next;
+                        this.autoGrowInput();
+                    }
                 };
                 rec.onerror = (e) => {
                     this.resetNativeStt();
@@ -1164,6 +1183,7 @@
                         const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
                         this.input = (prefix + text).trim();
                         this.inputBeforeSpeech = this.input;
+                        this.autoGrowInput();
                     }
                 } catch (e) {
                     console.error('Transcription failed:', e);
