@@ -331,7 +331,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=9-prime-ctx';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=10-playback-id';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
@@ -430,6 +430,7 @@
             autoSpeak: false,
             ttsAudioCtx: null,
             ttsPrimedCtx: null,
+            ttsPlaybackId: 0,
             ttsNextStartAt: 0,
             ttsActiveSources: [],
             async init() {
@@ -711,6 +712,7 @@
                     .trim();
             },
             stopSpeaking() {
+                this.ttsPlaybackId++;
                 this.ttsActiveSources.forEach(src => { try { src.stop(); } catch (e) {} });
                 this.ttsActiveSources = [];
                 this.ttsNextStartAt = 0;
@@ -751,6 +753,7 @@
                 if (!text) return;
 
                 this.stopSpeaking();
+                const playbackId = this.ttsPlaybackId;
                 this.error = '';
                 this.speakingIndex = index;
 
@@ -769,7 +772,14 @@
                     return;
                 }
                 if (this.ttsPrimedCtx && (this.ttsPrimedCtx.state === 'closed' || this.ttsPrimedCtx.state === 'interrupted')) {
-                    this.ttsPrimedCtx = null;
+                    this.discardTtsCtx();
+                    if (this.autoSpeak) {
+                        this.autoSpeak = false;
+                        try { localStorage.setItem(AUTOSPEAK_KEY, '0'); } catch (e) {}
+                        this.speakingIndex = -1;
+                        this.error = 'Audio was interrupted. Re-enable auto-speak to resume.';
+                        return;
+                    }
                 }
                 const ctx = this.ttsPrimedCtx || new AC();
                 try { await ctx.resume(); } catch (e) {}
@@ -777,12 +787,12 @@
                 this.ttsNextStartAt = ctx.currentTime + 0.05;
 
                 if (!await this.ensureModel('ttsReady', (cb) => worker.loadTts(cb), 'voice')) {
-                    if (this.ttsAudioCtx === ctx) this.stopSpeaking();
+                    if (this.ttsPlaybackId === playbackId) this.stopSpeaking();
                     return;
                 }
 
                 const onChunk = (samples, sampleRate) => {
-                    if (this.ttsAudioCtx !== ctx) return;
+                    if (this.ttsPlaybackId !== playbackId) return;
                     const buf = ctx.createBuffer(1, samples.length, sampleRate);
                     buf.copyToChannel(samples, 0);
                     const src = ctx.createBufferSource();
@@ -796,12 +806,12 @@
 
                 try {
                     await worker.speak(text, onChunk);
-                    if (this.ttsAudioCtx !== ctx) return;
+                    if (this.ttsPlaybackId !== playbackId) return;
                     const finalStop = this.ttsNextStartAt - ctx.currentTime;
-                    setTimeout(() => { if (this.ttsAudioCtx === ctx) this.stopSpeaking(); }, Math.max(0, finalStop * 1000) + 100);
+                    setTimeout(() => { if (this.ttsPlaybackId === playbackId) this.stopSpeaking(); }, Math.max(0, finalStop * 1000) + 100);
                 } catch (e) {
                     console.error('[tts] generation failed:', e);
-                    if (this.ttsAudioCtx === ctx) this.stopSpeaking();
+                    if (this.ttsPlaybackId === playbackId) this.stopSpeaking();
                     this.error = 'Could not generate speech: ' + (e?.message || e);
                 }
             },
