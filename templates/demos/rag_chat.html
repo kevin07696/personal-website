@@ -337,7 +337,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=18-close-mic-ctx';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=19-abort-rec';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
@@ -964,6 +964,9 @@
             resetNativeStt() {
                 this.recording = false;
                 this.statusText = '';
+                if (this.nativeRecognizer) {
+                    try { this.nativeRecognizer.abort(); } catch (e) {}
+                }
                 this.nativeRecognizer = null;
             },
             startNativeStt() {
