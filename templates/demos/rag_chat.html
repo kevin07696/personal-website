@@ -768,6 +768,9 @@
                     this.error = 'Audio not supported on this browser.';
                     return;
                 }
+                if (this.ttsPrimedCtx && (this.ttsPrimedCtx.state === 'closed' || this.ttsPrimedCtx.state === 'interrupted')) {
+                    this.ttsPrimedCtx = null;
+                }
                 const ctx = this.ttsPrimedCtx || new AC();
                 try { await ctx.resume(); } catch (e) {}
                 this.ttsAudioCtx = ctx;
