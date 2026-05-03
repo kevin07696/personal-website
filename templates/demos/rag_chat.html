@@ -331,7 +331,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=8-simplified';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=9-prime-ctx';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
@@ -429,6 +429,7 @@
             ttsReady: false,
             autoSpeak: false,
             ttsAudioCtx: null,
+            ttsPrimedCtx: null,
             ttsNextStartAt: 0,
             ttsActiveSources: [],
             async init() {
@@ -713,16 +714,34 @@
                 this.ttsActiveSources.forEach(src => { try { src.stop(); } catch (e) {} });
                 this.ttsActiveSources = [];
                 this.ttsNextStartAt = 0;
-                if (this.ttsAudioCtx) {
+                if (this.ttsAudioCtx && this.ttsAudioCtx !== this.ttsPrimedCtx) {
                     try { this.ttsAudioCtx.close(); } catch (e) {}
-                    this.ttsAudioCtx = null;
                 }
+                this.ttsAudioCtx = null;
                 this.speakingIndex = -1;
+            },
+            primeTtsCtx() {
+                if (!AC || this.ttsPrimedCtx) return;
+                try {
+                    const ctx = new AC();
+                    ctx.resume();
+                    this.ttsPrimedCtx = ctx;
+                } catch (e) {}
+            },
+            discardTtsCtx() {
+                if (!this.ttsPrimedCtx) return;
+                try { this.ttsPrimedCtx.close(); } catch (e) {}
+                this.ttsPrimedCtx = null;
             },
             toggleAutoSpeak() {
                 this.autoSpeak = !this.autoSpeak;
                 try { localStorage.setItem(AUTOSPEAK_KEY, this.autoSpeak ? '1' : '0'); } catch (e) {}
-                if (!this.autoSpeak) this.stopSpeaking();
+                if (this.autoSpeak) {
+                    this.primeTtsCtx();
+                } else {
+                    this.stopSpeaking();
+                    this.discardTtsCtx();
+                }
             },
             async toggleSpeak(index) {
                 if (this.speakingIndex === index) { this.stopSpeaking(); return; }
@@ -749,7 +768,7 @@
                     this.error = 'Audio not supported on this browser.';
                     return;
                 }
-                const ctx = new AC();
+                const ctx = this.ttsPrimedCtx || new AC();
                 try { await ctx.resume(); } catch (e) {}
                 this.ttsAudioCtx = ctx;
                 this.ttsNextStartAt = ctx.currentTime + 0.05;
