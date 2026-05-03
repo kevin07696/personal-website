@@ -338,10 +338,9 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=13-textarea';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=14-piper-mobile';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const SS = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
     function safeParseJson(raw, fallback) {
         if (!raw) return fallback;
         if (typeof raw === 'object') return raw;
@@ -725,12 +724,8 @@
                     .replace(/\s{2,}/g, ' ')
                     .trim();
             },
-            useNativeTts() {
-                return !!SS && this.isMobileViewport();
-            },
             stopSpeaking() {
                 this.ttsPlaybackId++;
-                if (SS) { try { SS.cancel(); } catch (e) {} }
                 this.ttsActiveSources.forEach(src => { try { src.stop(); } catch (e) {} });
                 this.ttsActiveSources = [];
                 this.ttsNextStartAt = 0;
@@ -741,7 +736,6 @@
                 this.speakingIndex = -1;
             },
             primeTtsCtx() {
-                if (this.useNativeTts()) return;
                 if (!AC || this.ttsPrimedCtx) return;
                 try {
                     const ctx = new AC();
@@ -780,11 +774,6 @@
                 const playbackId = this.ttsPlaybackId;
                 this.error = '';
                 this.speakingIndex = index;
-
-                if (this.useNativeTts()) {
-                    this.speakNative(text, playbackId);
-                    return;
-                }
 
                 let worker;
                 try {
@@ -1016,31 +1005,6 @@
                 const rec = this.nativeRecognizer;
                 if (!rec) return;
                 try { rec.stop(); } catch (e) {}
-            },
-            speakNative(text, playbackId) {
-                if (!SS) {
-                    this.speakingIndex = -1;
-                    this.error = 'Speech not supported on this browser.';
-                    return;
-                }
-                const utter = new SpeechSynthesisUtterance(text);
-                utter.lang = 'en-US';
-                utter.onend = () => {
-                    if (this.ttsPlaybackId === playbackId) this.speakingIndex = -1;
-                };
-                utter.onerror = (e) => {
-                    if (this.ttsPlaybackId !== playbackId) return;
-                    this.speakingIndex = -1;
-                    if (e.error && e.error !== 'canceled' && e.error !== 'interrupted') {
-                        this.error = 'Could not generate speech: ' + e.error;
-                    }
-                };
-                try {
-                    SS.speak(utter);
-                } catch (e) {
-                    this.speakingIndex = -1;
-                    this.error = 'Could not generate speech: ' + (e?.message || e);
-                }
             },
             async toggleMic() {
                 if (this.recording) {
