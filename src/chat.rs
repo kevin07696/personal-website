@@ -1,5 +1,5 @@
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::extract::Path;
 use axum::http::StatusCode;
@@ -7,8 +7,11 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use reqwest::RequestBuilder;
 use serde_json::Value;
+use tokio::sync::RwLock;
 
 const DEFAULT_RAG_URL: &str = "http://localhost:8080";
+const METADATA_TOKEN_URL: &str =
+    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity";
 
 fn rag_base_url() -> String {
     std::env::var("RAG_API_URL").unwrap_or_else(|_| DEFAULT_RAG_URL.to_string())
@@ -25,6 +28,50 @@ fn client() -> &'static reqwest::Client {
     })
 }
 
+struct CachedToken {
+    token: String,
+    refresh_after: Instant,
+}
+
+fn token_cache() -> &'static RwLock<Option<CachedToken>> {
+    static CACHE: OnceLock<RwLock<Option<CachedToken>>> = OnceLock::new();
+    CACHE.get_or_init(|| RwLock::new(None))
+}
+
+async fn identity_token(audience: &str) -> Result<Option<String>, String> {
+    if !audience.starts_with("https://") {
+        return Ok(None);
+    }
+    {
+        let cache = token_cache().read().await;
+        if let Some(c) = cache.as_ref()
+            && Instant::now() < c.refresh_after
+        {
+            return Ok(Some(c.token.clone()));
+        }
+    }
+    let url = format!("{METADATA_TOKEN_URL}?audience={audience}");
+    let resp = client()
+        .get(&url)
+        .header("Metadata-Flavor", "Google")
+        .send()
+        .await
+        .map_err(|e| format!("metadata server unreachable: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("metadata server returned {}", resp.status()));
+    }
+    let token = resp
+        .text()
+        .await
+        .map_err(|e| format!("metadata token decode failed: {e}"))?;
+    let mut cache = token_cache().write().await;
+    *cache = Some(CachedToken {
+        token: token.clone(),
+        refresh_after: Instant::now() + Duration::from_secs(45 * 60),
+    });
+    Ok(Some(token))
+}
+
 fn upstream_error(detail: &str) -> Response {
     let body = serde_json::json!({
         "type": "upstream_unavailable",
@@ -33,6 +80,17 @@ fn upstream_error(detail: &str) -> Response {
         "detail": detail,
     });
     (StatusCode::BAD_GATEWAY, Json(body)).into_response()
+}
+
+async fn authed_request(method: reqwest::Method, url: &str) -> Result<RequestBuilder, Response> {
+    let base = rag_base_url();
+    let mut req = client().request(method, url);
+    match identity_token(&base).await {
+        Ok(Some(t)) => req = req.bearer_auth(t),
+        Ok(None) => {}
+        Err(e) => return Err(upstream_error(&format!("auth token fetch failed: {e}"))),
+    }
+    Ok(req)
 }
 
 async fn forward(req: RequestBuilder) -> Response {
@@ -52,15 +110,24 @@ async fn forward(req: RequestBuilder) -> Response {
 
 pub async fn handle_prompt(Json(body): Json<Value>) -> Response {
     let url = format!("{}/v1/prompt", rag_base_url());
-    forward(client().post(&url).json(&body)).await
+    match authed_request(reqwest::Method::POST, &url).await {
+        Ok(req) => forward(req.json(&body)).await,
+        Err(e) => e,
+    }
 }
 
 pub async fn handle_session_get(Path(id): Path<String>) -> Response {
     let url = format!("{}/v1/sessions/{}", rag_base_url(), id);
-    forward(client().get(&url)).await
+    match authed_request(reqwest::Method::GET, &url).await {
+        Ok(req) => forward(req).await,
+        Err(e) => e,
+    }
 }
 
 pub async fn handle_session_delete(Path(id): Path<String>) -> Response {
     let url = format!("{}/v1/sessions/{}", rag_base_url(), id);
-    forward(client().delete(&url)).await
+    match authed_request(reqwest::Method::DELETE, &url).await {
+        Ok(req) => forward(req).await,
+        Err(e) => e,
+    }
 }
