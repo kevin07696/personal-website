@@ -14,6 +14,7 @@ gcloud run deploy portfolio \
   --image "$IMAGE" \
   --region us-east1 \
   --allow-unauthenticated \
+  --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app" \
   --quiet
 
 echo "Done."
