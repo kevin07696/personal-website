@@ -337,7 +337,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=20-abort-on-final';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=21-stop-recording-helper';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
@@ -893,14 +893,7 @@
             async send() {
                 const text = this.input.trim();
                 if (!text || this.loading) return;
-                if (this.recording) {
-                    if (this.nativeRecognizer) {
-                        this.stopNativeStt();
-                    } else {
-                        this.speechStarted = false;
-                        await this.finishRecording();
-                    }
-                }
+                await this.stopRecording({ cancel: true });
                 this.error = '';
                 this.messages.push({ role: 'user', content: text, kind: 'plain', timestamp: Date.now() });
                 this.input = '';
@@ -961,7 +954,7 @@
             useNativeStt() {
                 return !!SR && this.isMobileViewport();
             },
-            resetNativeStt() {
+            teardownNativeStt() {
                 this.recording = false;
                 this.statusText = '';
                 if (this.nativeRecognizer) {
@@ -1003,7 +996,7 @@
                     if (sawFinal) try { rec.abort(); } catch (e) {}
                 };
                 rec.onerror = (e) => {
-                    this.resetNativeStt();
+                    this.teardownNativeStt();
                     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
                         this.error = 'Microphone permission denied. Allow mic access in your browser settings.';
                     } else if (e.error === 'no-speech') {
@@ -1013,7 +1006,7 @@
                     }
                 };
                 rec.onend = () => {
-                    this.resetNativeStt();
+                    this.teardownNativeStt();
                     const settled = (finalText || this.input).trim();
                     if (settled) this.inputBeforeSpeech = settled;
                 };
@@ -1024,7 +1017,7 @@
                 try {
                     rec.start();
                 } catch (e) {
-                    this.resetNativeStt();
+                    this.teardownNativeStt();
                     this.error = 'Could not start voice input: ' + (e?.message || e);
                 }
             },
@@ -1033,10 +1026,18 @@
                 if (!rec) return;
                 try { rec.stop(); } catch (e) {}
             },
+            async stopRecording({ cancel = false } = {}) {
+                if (!this.recording) return;
+                if (this.nativeRecognizer) {
+                    this.stopNativeStt();
+                    return;
+                }
+                if (cancel) this.speechStarted = false;
+                await this.finishRecording();
+            },
             async toggleMic() {
                 if (this.recording) {
-                    if (this.nativeRecognizer) { this.stopNativeStt(); return; }
-                    await this.finishRecording();
+                    await this.stopRecording();
                     return;
                 }
                 this.error = '';
