@@ -331,13 +331,19 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=10-playback-id';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=11-localstorage-helpers';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
         if (!raw) return fallback;
         if (typeof raw === 'object') return raw;
         try { return JSON.parse(raw); } catch (e) { return fallback; }
+    }
+    function safeLocalSet(key, value) {
+        try { localStorage.setItem(key, value); } catch (e) {}
+    }
+    function safeLocalRemove(key) {
+        try { localStorage.removeItem(key); } catch (e) {}
     }
     let workerInstance = null;
     let workerNextId = 0;
@@ -735,14 +741,19 @@
                 try { this.ttsPrimedCtx.close(); } catch (e) {}
                 this.ttsPrimedCtx = null;
             },
+            disableAutoSpeak() {
+                this.autoSpeak = false;
+                safeLocalSet(AUTOSPEAK_KEY, '0');
+                this.stopSpeaking();
+                this.discardTtsCtx();
+            },
             toggleAutoSpeak() {
-                this.autoSpeak = !this.autoSpeak;
-                try { localStorage.setItem(AUTOSPEAK_KEY, this.autoSpeak ? '1' : '0'); } catch (e) {}
                 if (this.autoSpeak) {
-                    this.primeTtsCtx();
+                    this.disableAutoSpeak();
                 } else {
-                    this.stopSpeaking();
-                    this.discardTtsCtx();
+                    this.autoSpeak = true;
+                    safeLocalSet(AUTOSPEAK_KEY, '1');
+                    this.primeTtsCtx();
                 }
             },
             async toggleSpeak(index) {
@@ -772,14 +783,12 @@
                     return;
                 }
                 if (this.ttsPrimedCtx && (this.ttsPrimedCtx.state === 'closed' || this.ttsPrimedCtx.state === 'interrupted')) {
-                    this.discardTtsCtx();
                     if (this.autoSpeak) {
-                        this.autoSpeak = false;
-                        try { localStorage.setItem(AUTOSPEAK_KEY, '0'); } catch (e) {}
-                        this.speakingIndex = -1;
+                        this.disableAutoSpeak();
                         this.error = 'Audio was interrupted. Re-enable auto-speak to resume.';
                         return;
                     }
+                    this.discardTtsCtx();
                 }
                 const ctx = this.ttsPrimedCtx || new AC();
                 try { await ctx.resume(); } catch (e) {}
@@ -884,7 +893,7 @@
                     const result = await resp.json();
                     if (result && result.session_id) {
                         this.sessionId = result.session_id;
-                        try { localStorage.setItem(STORAGE_KEY, this.sessionId); } catch (e) {}
+                        safeLocalSet(STORAGE_KEY, this.sessionId);
                     }
                     this.messages.push({ ...this.renderAssistant(result.output), timestamp: Date.now() });
                     this.scrollToBottom();
@@ -905,7 +914,7 @@
                 this.messages = [];
                 this.sessionId = null;
                 this.error = '';
-                try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+                safeLocalRemove(STORAGE_KEY);
                 if (id) {
                     try {
                         await fetch('/api/chat/sessions/' + encodeURIComponent(id), { method: 'DELETE' });
