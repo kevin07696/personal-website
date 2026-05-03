@@ -1,7 +1,7 @@
 ---
 slug: car-dealership-rag
 title: Car Dealership RAG
-description: A Retrieval Augmented Generation service for car inventory search, built in Rust with rig. Uses PostgreSQL with pgvector to combine structured SQL filtering with semantic vector search, preprocessing inventory into deterministic category summaries instead of clustering, and maintaining freshness through a stale-flag work queue drained by SKIP LOCKED workers.
+description: A sales-expert agent that answers car-buying questions and narrows your options. It is not stubborn with its suggestions, and it uses conversation history to keep your context across turns. The agent is built in Rust with rig and pgvector. Retrieval pairs structured SQL range filters with semantic vector search over embeddings, ranked by cosine similarity. Ranges enforce precise constraints like price, mileage, and year. Vectors capture the fuzzier "what kind of car" intent. Together they return a tight, grounded slice of the inventory for the LLM to reason over.
 link: https://codeberg.org/kevin07696/car-dealership-rag
 image_url: null
 tags:
