@@ -807,10 +807,10 @@
                         let detail = 'The chat service is unavailable. Please try again.';
                         try {
                             const err = await resp.json();
-                            if (err && err.type === 'rate_limited') {
-                                detail = 'Too many requests right now. Please wait a moment and try again.';
-                            } else if (err && err.detail) {
+                            if (err && err.detail) {
                                 detail = err.detail;
+                            } else if (err && err.type === 'rate_limited') {
+                                detail = 'Too many requests right now. Please wait a moment and try again.';
                             }
                         } catch (e) {}
                         this.pushRefusal(detail);
