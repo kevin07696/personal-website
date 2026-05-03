@@ -39,13 +39,13 @@ fn render<T: Template>(template: &T) -> Html<String> {
 // ── Blog list ──────────────────────────────────────
 
 #[derive(Template)]
-#[template(path = "blog_list.html")]
+#[template(path = "templates/blog_list.html")]
 struct ListPostTemplate {
     posts: Vec<PostSummary>,
 }
 
 #[derive(Template)]
-#[template(path = "_blog_items.html")]
+#[template(path = "templates/_blog_items.html")]
 struct BlogItemsFragment {
     posts: Vec<PostSummary>,
 }
@@ -69,7 +69,7 @@ pub async fn handle_list_posts(
 // ── Blog detail ────────────────────────────────────
 
 #[derive(Template)]
-#[template(path = "blog_post.html")]
+#[template(path = "templates/blog_post.html")]
 struct BlogPostTemplate {
     back_url: String,
     back_label: String,
@@ -101,13 +101,13 @@ pub async fn handle_blogpost(
 // ── Project list ───────────────────────────────────
 
 #[derive(Template)]
-#[template(path = "project_list.html")]
+#[template(path = "templates/project_list.html")]
 struct ListProjectTemplate {
     projects: Vec<Project>,
 }
 
 #[derive(Template)]
-#[template(path = "_project_items.html")]
+#[template(path = "templates/_project_items.html")]
 struct ProjectItemsFragment {
     projects: Vec<Project>,
 }
@@ -131,7 +131,7 @@ pub async fn handle_list_projects(
 // ── Project detail ─────────────────────────────────
 
 #[derive(Template)]
-#[template(path = "project.html")]
+#[template(path = "templates/project.html")]
 struct ProjectTemplate {
     back_url: String,
     back_label: String,
@@ -176,7 +176,7 @@ pub async fn handle_project(
 // ── Profile ────────────────────────────────────────
 
 #[derive(Template)]
-#[template(path = "profile.html")]
+#[template(path = "templates/profile.html")]
 struct ProfileTemplate {
     recent_posts: Vec<PostSummary>,
     recent_projects: Vec<Project>,

@@ -1,4 +1,4 @@
-{% extends "list.html" %}
+{% extends "templates/list.html" %}
 
 {% block title %}Projects{% endblock %}
 
@@ -48,7 +48,7 @@
     </div>
 
     <ul class="list-feed" x-ref="feed">
-        {% include "_project_items.html" %}
+        {% include "templates/_project_items.html" %}
     </ul>
 
     <div x-intersect:enter="loadMore()" x-show="!done" class="scroll-end">
