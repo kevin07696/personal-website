@@ -337,7 +337,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=19-abort-rec';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=20-abort-on-final';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
@@ -984,17 +984,23 @@
                 rec.maxAlternatives = 1;
 
                 let finalText = '';
+                let sawFinal = false;
                 rec.onresult = (e) => {
                     let interim = '';
                     for (let i = e.resultIndex; i < e.results.length; i++) {
                         const r = e.results[i];
-                        if (r.isFinal) finalText += r[0].transcript;
-                        else interim += r[0].transcript;
+                        if (r.isFinal) {
+                            finalText += r[0].transcript;
+                            sawFinal = true;
+                        } else {
+                            interim += r[0].transcript;
+                        }
                     }
                     const live = (finalText + interim).trim();
                     const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
                     const next = (prefix + live).trim();
                     if (next !== this.input) this.input = next;
+                    if (sawFinal) try { rec.abort(); } catch (e) {}
                 };
                 rec.onerror = (e) => {
                     this.resetNativeStt();
@@ -1002,7 +1008,7 @@
                         this.error = 'Microphone permission denied. Allow mic access in your browser settings.';
                     } else if (e.error === 'no-speech') {
                         this.error = '';
-                    } else {
+                    } else if (e.error !== 'aborted') {
                         this.error = 'Voice input failed: ' + e.error;
                     }
                 };
