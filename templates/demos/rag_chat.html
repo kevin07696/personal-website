@@ -71,8 +71,7 @@
             <textarea
                 x-model="input"
                 x-ref="inputArea"
-                @input="autoGrowInput()"
-                @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); send(); }"
+                @keydown.enter="submitOnEnter($event)"
                 placeholder="What kind of car are you looking for?"
                 :disabled="loading"
                 maxlength="500"
@@ -338,7 +337,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=14-piper-mobile';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=15-watch-input';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
@@ -447,6 +446,7 @@
             ttsNextStartAt: 0,
             ttsActiveSources: [],
             async init() {
+                this.$watch('input', () => this.autoGrowInput());
                 try {
                     this.sessionId = localStorage.getItem(STORAGE_KEY);
                     this.autoSpeak = localStorage.getItem(AUTOSPEAK_KEY) === '1';
@@ -863,9 +863,18 @@
                 this.$nextTick(() => {
                     const el = this.$refs.inputArea;
                     if (!el) return;
+                    const len = el.value.length;
+                    if (this._autoGrowLen === len && this._autoGrowWidth === el.clientWidth) return;
                     el.style.height = 'auto';
                     el.style.height = el.scrollHeight + 'px';
+                    this._autoGrowLen = len;
+                    this._autoGrowWidth = el.clientWidth;
                 });
+            },
+            submitOnEnter($event) {
+                if ($event.shiftKey) return;
+                $event.preventDefault();
+                this.send();
             },
             formatTime(ts) {
                 if (!ts) return '';
@@ -882,7 +891,6 @@
                 this.error = '';
                 this.messages.push({ role: 'user', content: text, kind: 'plain', timestamp: Date.now() });
                 this.input = '';
-                this.autoGrowInput();
                 this.loading = true;
                 this.scrollToBottom();
                 try {
@@ -970,10 +978,7 @@
                     const live = (finalText + interim).trim();
                     const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
                     const next = (prefix + live).trim();
-                    if (next !== this.input) {
-                        this.input = next;
-                        this.autoGrowInput();
-                    }
+                    if (next !== this.input) this.input = next;
                 };
                 rec.onerror = (e) => {
                     this.resetNativeStt();
@@ -1147,7 +1152,6 @@
                         const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
                         this.input = (prefix + text).trim();
                         this.inputBeforeSpeech = this.input;
-                        this.autoGrowInput();
                     }
                 } catch (e) {
                     console.error('Transcription failed:', e);
