@@ -337,7 +337,7 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=16-stop-mic-on-send';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=17-tts-cleanup-vad';
     const AC = window.AudioContext || window.webkitAudioContext;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
@@ -818,6 +818,11 @@
                     src.start(startAt);
                     this.ttsNextStartAt = startAt + buf.duration;
                     this.ttsActiveSources.push(src);
+                    src.onended = () => {
+                        try { src.disconnect(); } catch (e) {}
+                        const idx = this.ttsActiveSources.indexOf(src);
+                        if (idx !== -1) this.ttsActiveSources.splice(idx, 1);
+                    };
                 };
 
                 try {
@@ -1086,7 +1091,7 @@
             runVadLoop(analyser) {
                 const buf = new Float32Array(analyser.fftSize);
                 const SPEECH_RMS = 0.02;
-                const SILENCE_MS = 1000;
+                const SILENCE_MS = 1800;
                 const MAX_RECORDING_MS = 30000;
                 let lastVoiceAt = Date.now();
                 const startedAt = Date.now();
