@@ -331,7 +331,9 @@
 <script>
     const STORAGE_KEY = 'rag_chat_session_id';
     const AUTOSPEAK_KEY = 'rag_chat_autospeak';
-    const WORKER_URL = '/static/rag_chat_worker.js?v=7-native-stt';
+    const WORKER_URL = '/static/rag_chat_worker.js?v=8-simplified';
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     function safeParseJson(raw, fallback) {
         if (!raw) return fallback;
         if (typeof raw === 'object') return raw;
@@ -418,7 +420,6 @@
             mediaStream: null,
             audioCtx: null,
             mediaRecorder: null,
-            recorderMime: '',
             speechStarted: false,
             recordedChunks: [],
             nativeRecognizer: null,
@@ -431,7 +432,6 @@
             ttsNextStartAt: 0,
             ttsActiveSources: [],
             async init() {
-                this.preloadModelsIdle();
                 try {
                     this.sessionId = localStorage.getItem(STORAGE_KEY);
                     this.autoSpeak = localStorage.getItem(AUTOSPEAK_KEY) === '1';
@@ -744,7 +744,6 @@
                     return;
                 }
 
-                const AC = window.AudioContext || window.webkitAudioContext;
                 if (!AC) {
                     this.speakingIndex = -1;
                     this.error = 'Audio not supported on this browser.';
@@ -755,18 +754,9 @@
                 this.ttsAudioCtx = ctx;
                 this.ttsNextStartAt = ctx.currentTime + 0.05;
 
-                if (!this.ttsReady) {
-                    this.statusText = 'Loading voice…';
-                    try {
-                        await worker.loadTts((p) => { this.statusText = `Loading voice… ${p}%`; });
-                        this.ttsReady = true;
-                        this.statusText = '';
-                    } catch (e) {
-                        this.statusText = '';
-                        if (this.ttsAudioCtx === ctx) this.stopSpeaking();
-                        this.error = 'Voice model failed to load: ' + (e?.message || e);
-                        return;
-                    }
+                if (!await this.ensureModel('ttsReady', (cb) => worker.loadTts(cb), 'voice')) {
+                    if (this.ttsAudioCtx === ctx) this.stopSpeaking();
+                    return;
                 }
 
                 const onChunk = (samples, sampleRate) => {
@@ -800,21 +790,19 @@
                     return false;
                 }
             },
-            preloadModelsIdle() {
-                if (this.isMobileViewport()) return;
-                const ric = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500));
-                ric(() => {
-                    let w;
-                    try { w = getRagWorker(); } catch (e) { return; }
-                    w.loadStt().then(
-                        () => { this.sttReady = true; },
-                        (e) => { console.warn('[stt] preload failed:', e); }
-                    );
-                    w.loadTts().then(
-                        () => { this.ttsReady = true; },
-                        (e) => { console.warn('[tts] preload failed:', e); }
-                    );
-                });
+            async ensureModel(readyKey, loader, label) {
+                if (this[readyKey]) return true;
+                this.statusText = `Loading ${label}…`;
+                try {
+                    await loader((p) => { this.statusText = `Loading ${label}… ${p}%`; });
+                    this[readyKey] = true;
+                    this.statusText = '';
+                    return true;
+                } catch (e) {
+                    this.statusText = '';
+                    this.error = `${label} failed to load: ` + (e?.message || e);
+                    return false;
+                }
             },
             scrollToBottom() {
                 this.$nextTick(() => {
@@ -868,7 +856,7 @@
                     }
                     this.messages.push({ ...this.renderAssistant(result.output), timestamp: Date.now() });
                     this.scrollToBottom();
-                    if (this.autoSpeak && this.ttsReady) {
+                    if (this.autoSpeak) {
                         this.toggleSpeak(this.messages.length - 1);
                     }
                 } catch (e) {
@@ -893,11 +881,14 @@
                 }
             },
             useNativeStt() {
-                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
                 return !!SR && this.isMobileViewport();
             },
+            resetNativeStt() {
+                this.recording = false;
+                this.statusText = '';
+                this.nativeRecognizer = null;
+            },
             startNativeStt() {
-                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
                 if (!SR) {
                     this.error = 'Voice input not supported on this browser.';
                     return;
@@ -921,12 +912,11 @@
                     }
                     const live = (finalText + interim).trim();
                     const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
-                    this.input = (prefix + live).trim();
+                    const next = (prefix + live).trim();
+                    if (next !== this.input) this.input = next;
                 };
                 rec.onerror = (e) => {
-                    this.recording = false;
-                    this.statusText = '';
-                    this.nativeRecognizer = null;
+                    this.resetNativeStt();
                     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
                         this.error = 'Microphone permission denied. Allow mic access in your browser settings.';
                     } else if (e.error === 'no-speech') {
@@ -936,9 +926,7 @@
                     }
                 };
                 rec.onend = () => {
-                    this.recording = false;
-                    this.statusText = '';
-                    this.nativeRecognizer = null;
+                    this.resetNativeStt();
                     const settled = (finalText || this.input).trim();
                     if (settled) this.inputBeforeSpeech = settled;
                 };
@@ -949,9 +937,7 @@
                 try {
                     rec.start();
                 } catch (e) {
-                    this.recording = false;
-                    this.statusText = '';
-                    this.nativeRecognizer = null;
+                    this.resetNativeStt();
                     this.error = 'Could not start voice input: ' + (e?.message || e);
                 }
             },
@@ -967,12 +953,10 @@
                     return;
                 }
                 this.error = '';
-
-                if (this.useNativeStt()) {
-                    this.startNativeStt();
-                    return;
-                }
-
+                if (this.useNativeStt()) { this.startNativeStt(); return; }
+                await this.startWhisperMic();
+            },
+            async startWhisperMic() {
                 this.inputBeforeSpeech = this.input;
 
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -988,18 +972,7 @@
                     return;
                 }
 
-                if (!this.sttReady) {
-                    this.statusText = 'Loading voice model…';
-                    try {
-                        await worker.loadStt((p) => { this.statusText = `Loading voice model… ${p}%`; });
-                        this.sttReady = true;
-                        this.statusText = '';
-                    } catch (e) {
-                        this.statusText = '';
-                        this.error = 'Voice model failed to load: ' + (e?.message || e);
-                        return;
-                    }
-                }
+                if (!await this.ensureModel('sttReady', (cb) => worker.loadStt(cb), 'voice model')) return;
 
                 try {
                     this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1022,7 +995,6 @@
                         break;
                     }
                 }
-                this.recorderMime = chosenMime;
                 this.mediaRecorder = chosenMime
                     ? new MediaRecorder(this.mediaStream, { mimeType: chosenMime })
                     : new MediaRecorder(this.mediaStream);
@@ -1031,13 +1003,14 @@
                 };
                 this.mediaRecorder.start();
 
-                const AC = window.AudioContext || window.webkitAudioContext;
                 this.audioCtx = new AC();
                 const source = this.audioCtx.createMediaStreamSource(this.mediaStream);
                 const analyser = this.audioCtx.createAnalyser();
                 analyser.fftSize = 1024;
                 source.connect(analyser);
-
+                this.runVadLoop(analyser);
+            },
+            runVadLoop(analyser) {
                 const buf = new Float32Array(analyser.fftSize);
                 const SPEECH_RMS = 0.02;
                 const SILENCE_MS = 1000;
@@ -1061,8 +1034,7 @@
                     }
 
                     const now = Date.now();
-                    const sinceVoice = now - lastVoiceAt;
-                    if (this.speechStarted && sinceVoice > SILENCE_MS) {
+                    if (this.speechStarted && now - lastVoiceAt > SILENCE_MS) {
                         this.finishRecording();
                         return;
                     }
@@ -1102,10 +1074,10 @@
                 this.transcribing = true;
                 this.statusText = 'Transcribing...';
                 try {
-                    const blobType = this.recorderMime || (this.recordedChunks[0] && this.recordedChunks[0].type) || 'audio/webm';
+                    const blobType = (recorder && recorder.mimeType) || (this.recordedChunks[0] && this.recordedChunks[0].type) || 'audio/webm';
                     const blob = new Blob(this.recordedChunks, { type: blobType });
                     const arrayBuffer = await blob.arrayBuffer();
-                    const decodeCtx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+                    const decodeCtx = ctx || new AC();
                     const audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
                     const float32 = this.toMono16k(audioBuffer);
                     try { await decodeCtx.close(); } catch (e) {}
