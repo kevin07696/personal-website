@@ -82,9 +82,13 @@ fn upstream_error(detail: &str) -> Response {
     (StatusCode::BAD_GATEWAY, Json(body)).into_response()
 }
 
-async fn authed_request(method: reqwest::Method, url: &str) -> Result<RequestBuilder, Response> {
+async fn authed_request(
+    method: reqwest::Method,
+    url: &str,
+    session_id: &str,
+) -> Result<RequestBuilder, Response> {
     let base = rag_base_url();
-    let mut req = client().request(method, url);
+    let mut req = client().request(method, url).header("X-Session-Id", session_id);
     match identity_token(&base).await {
         Ok(Some(t)) => req = req.bearer_auth(t),
         Ok(None) => {}
@@ -108,9 +112,16 @@ async fn forward(req: RequestBuilder) -> Response {
     }
 }
 
-pub async fn handle_prompt(Json(body): Json<Value>) -> Response {
+pub async fn handle_prompt(Json(mut body): Json<Value>) -> Response {
+    let session_id = body
+        .get("session_id")
+        .and_then(|v| v.as_str())
+        .map(str::to_owned)
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    body["session_id"] = Value::String(session_id.clone());
+
     let url = format!("{}/v1/prompt", rag_base_url());
-    match authed_request(reqwest::Method::POST, &url).await {
+    match authed_request(reqwest::Method::POST, &url, &session_id).await {
         Ok(req) => forward(req.json(&body)).await,
         Err(e) => e,
     }
@@ -118,7 +129,7 @@ pub async fn handle_prompt(Json(body): Json<Value>) -> Response {
 
 pub async fn handle_session_get(Path(id): Path<String>) -> Response {
     let url = format!("{}/v1/sessions/{}", rag_base_url(), id);
-    match authed_request(reqwest::Method::GET, &url).await {
+    match authed_request(reqwest::Method::GET, &url, &id).await {
         Ok(req) => forward(req).await,
         Err(e) => e,
     }
@@ -126,7 +137,7 @@ pub async fn handle_session_get(Path(id): Path<String>) -> Response {
 
 pub async fn handle_session_delete(Path(id): Path<String>) -> Response {
     let url = format!("{}/v1/sessions/{}", rag_base_url(), id);
-    match authed_request(reqwest::Method::DELETE, &url).await {
+    match authed_request(reqwest::Method::DELETE, &url, &id).await {
         Ok(req) => forward(req).await,
         Err(e) => e,
     }

@@ -11,6 +11,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 askama = "0.15.5"
 serde = { version = "1.0.228", features = ["derive"]}
 serde_json = "1.0"
+uuid = { version = "1", features = ["v4"] }
 pulldown-cmark = "0.13.3"
 chrono = { version = "0.4.44", features = ["serde"] }
 clap = { version = "4.6.0", features = ["derive"] }
