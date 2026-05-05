@@ -1171,7 +1171,8 @@
                     try { await decodeCtx.close(); } catch (e) {}
 
                     const text = await getRagWorker().transcribe(float32);
-                    const cleaned = text ? text.replace(/\[[^\]]*\]/g, '').trim() : '';
+                    const trimmed = text ? text.trim() : '';
+                    const cleaned = /^\[[^\]]*\]$/.test(trimmed) ? '' : trimmed;
                     if (cleaned) {
                         const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
                         this.input = (prefix + cleaned).trim();
