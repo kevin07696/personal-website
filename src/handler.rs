@@ -5,6 +5,7 @@ use axum::extract::{Path, Query, State};
 use axum::response::Html;
 use serde::Deserialize;
 
+use crate::demos::DemoRegistry;
 use crate::domain::{BlogPost, PostSummary, Project};
 use crate::port::PublishedReader;
 use crate::service::markdown_to_html;
@@ -14,6 +15,7 @@ use crate::service::markdown_to_html;
 pub struct AppState {
     pub blog_repo: Box<dyn PublishedReader<BlogPost, PostSummary>>,
     pub project_repo: Box<dyn PublishedReader<Project, Project>>,
+    pub demos: Arc<DemoRegistry>,
 }
 
 #[derive(Deserialize)]
@@ -145,7 +147,7 @@ struct ProjectTemplate {
     content: String,
     link: String,
     tags: Vec<String>,
-    demo: Option<String>,
+    demo_html: Option<&'static str>,
     related_posts: Vec<PostSummary>,
 }
 
@@ -163,6 +165,11 @@ pub async fn handle_project(
         .list_published(1, 100, Some(&slug))
         .unwrap_or_default();
 
+    let demo_html = project
+        .demo
+        .as_deref()
+        .and_then(|slug| state.demos.render(slug));
+
     render(&ProjectTemplate {
         back_url: "/projects/list".to_string(),
         back_label: "projects".to_string(),
@@ -172,7 +179,7 @@ pub async fn handle_project(
         content: markdown_to_html(&project.content),
         link: project.link,
         tags: project.tags,
-        demo: project.demo,
+        demo_html,
         related_posts,
     })
 }

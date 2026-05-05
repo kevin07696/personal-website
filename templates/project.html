@@ -57,13 +57,9 @@
 {% endblock %}
 
 {% block detail_body %}
-{% match demo %}
-    {% when Some with (name) %}
-        {% match name.as_str() %}
-            {% when "rag-chat" %}
-                {% include "demos/rag_chat.html" %}
-            {% when _ %}
-        {% endmatch %}
+{% match demo_html %}
+    {% when Some with (html) %}
+        {{ html|safe }}
     {% when None %}
 {% endmatch %}
 

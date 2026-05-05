@@ -9,7 +9,6 @@ RUN mkdir src && echo "fn main(){}" > src/main.rs && cargo build --release && rm
 # Build actual source — only this layer rebuilds on code changes
 COPY src/ src/
 COPY templates/ templates/
-COPY demos/ demos/
 RUN touch src/main.rs && cargo build --release
 
 FROM gcr.io/distroless/cc-debian12

@@ -1,5 +1,5 @@
 mod adapter;
-mod chat;
+mod demos;
 mod domain;
 mod handler;
 mod port;
@@ -80,12 +80,14 @@ async fn main() {
         },
         None => {
             let port = cli.port;
+            let registry = Arc::new(demos::DemoRegistry::new());
             let state = Arc::new(AppState {
                 blog_repo: Box::new(blog_repo),
                 project_repo: Box::new(project_repo),
+                demos: registry.clone(),
             });
 
-            let app = router::create_app(state);
+            let app = router::create_app(state, &registry);
             let addr = format!("0.0.0.0:{port}");
             let listener = tokio::net::TcpListener::bind(&addr)
                 .await
