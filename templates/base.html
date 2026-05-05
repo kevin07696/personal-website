@@ -18,7 +18,7 @@
             --text-mid:   #5c5850;
             --text-light: #7d786e;
             --heading:    #1a1815;
-            --green:      #2d5a3d;
+            --green:      #3d7a52;
             --link:       #2d5a3d;
             --link-hover: #1c3d28;
             --tag-bg:     #e6e0d4;
@@ -116,6 +116,9 @@
 
         .nav-links a:hover { color: var(--heading); }
         .nav-links a.active { color: var(--heading); }
+
+        .nav-links a.nav-cta { color: var(--green); }
+        .nav-links a.nav-cta:hover { color: var(--link-hover); }
 
         .theme-toggle {
             background: none;
@@ -353,6 +356,7 @@
         <div class="nav-links">
             <a href="/blog/list">Blog</a>
             <a href="/projects/list">Projects</a>
+            <a class="nav-cta" href="https://cal.com/kevin-lam/30min" target="_blank" rel="noopener noreferrer">Schedule</a>
             <button class="theme-toggle" data-state="auto" onclick="toggleTheme()" aria-label="Theme: auto">
                 <svg class="theme-icon theme-icon--auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="9"/>
@@ -397,7 +401,8 @@
         var mq=matchMedia('(prefers-color-scheme:dark)');
         if(mq.addEventListener)mq.addEventListener('change',function(){if(getTheme()==='auto')applyTheme('auto')});
         document.querySelectorAll('.nav-links a[href]').forEach(function(a){
-            if(location.pathname.startsWith(a.getAttribute('href')))a.classList.add('active');
+            var h=a.getAttribute('href');
+            if(h&&h.charAt(0)==='/'&&location.pathname.startsWith(h))a.classList.add('active');
         });
     </script>
 </body>
