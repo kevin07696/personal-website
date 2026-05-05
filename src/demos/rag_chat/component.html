@@ -1171,9 +1171,10 @@
                     try { await decodeCtx.close(); } catch (e) {}
 
                     const text = await getRagWorker().transcribe(float32);
-                    if (text) {
+                    const cleaned = text ? text.replace(/\[[^\]]*\]/g, '').trim() : '';
+                    if (cleaned) {
                         const prefix = this.inputBeforeSpeech ? this.inputBeforeSpeech + ' ' : '';
-                        this.input = (prefix + text).trim();
+                        this.input = (prefix + cleaned).trim();
                         this.inputBeforeSpeech = this.input;
                     }
                 } catch (e) {
