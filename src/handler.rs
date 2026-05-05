@@ -25,8 +25,12 @@ pub struct Pagination {
     tag: Option<String>,
 }
 
-fn default_page() -> u16 { 1 }
-fn default_size() -> u16 { 10 }
+fn default_page() -> u16 {
+    1
+}
+fn default_size() -> u16 {
+    10
+}
 
 fn render<T: Template>(template: &T) -> Html<String> {
     Html(
@@ -182,11 +186,15 @@ struct ProfileTemplate {
     recent_projects: Vec<Project>,
 }
 
-pub async fn handle_profile(
-    State(state): State<Arc<AppState>>,
-) -> Html<String> {
-    let recent_posts = state.blog_repo.list_published(1, 3, None).unwrap_or_default();
-    let recent_projects = state.project_repo.list_published(1, 3, None).unwrap_or_default();
+pub async fn handle_profile(State(state): State<Arc<AppState>>) -> Html<String> {
+    let recent_posts = state
+        .blog_repo
+        .list_published(1, 3, None)
+        .unwrap_or_default();
+    let recent_projects = state
+        .project_repo
+        .list_published(1, 3, None)
+        .unwrap_or_default();
 
     render(&ProfileTemplate {
         recent_posts,

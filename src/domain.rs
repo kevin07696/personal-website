@@ -56,16 +56,28 @@ pub trait HasPublishStatus {
 }
 
 impl HasPublishStatus for BlogPost {
-    fn status(&self) -> &PublishStatus { &self.status }
-    fn status_mut(&mut self) -> &mut PublishStatus { &mut self.status }
+    fn status(&self) -> &PublishStatus {
+        &self.status
+    }
+    fn status_mut(&mut self) -> &mut PublishStatus {
+        &mut self.status
+    }
 }
 
 impl HasPublishStatus for Project {
-    fn status(&self) -> &PublishStatus { &self.status }
-    fn status_mut(&mut self) -> &mut PublishStatus { &mut self.status }
+    fn status(&self) -> &PublishStatus {
+        &self.status
+    }
+    fn status_mut(&mut self) -> &mut PublishStatus {
+        &mut self.status
+    }
 }
 
 impl HasPublishStatus for PostSummary {
-    fn status(&self) -> &PublishStatus { &self.status }
-    fn status_mut(&mut self) -> &mut PublishStatus { &mut self.status }
+    fn status(&self) -> &PublishStatus {
+        &self.status
+    }
+    fn status_mut(&mut self) -> &mut PublishStatus {
+        &mut self.status
+    }
 }

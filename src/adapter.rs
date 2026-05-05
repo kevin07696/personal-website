@@ -22,7 +22,12 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
         post.content = body;
         Ok(post)
     }
-    fn list_published(&self, page: u16, size: u16, tag: Option<&str>) -> Result<Vec<PostSummary>, RepositoryError> {
+    fn list_published(
+        &self,
+        page: u16,
+        size: u16,
+        tag: Option<&str>,
+    ) -> Result<Vec<PostSummary>, RepositoryError> {
         let page = page.max(1);
         let size = size.max(1);
         let skip = ((page - 1) * size) as usize;
@@ -88,7 +93,12 @@ impl PublishedReader<Project, Project> for MarkdownProjectRepository {
         project.content = body;
         Ok(project)
     }
-    fn list_published(&self, page: u16, size: u16, tag: Option<&str>) -> Result<Vec<Project>, RepositoryError> {
+    fn list_published(
+        &self,
+        page: u16,
+        size: u16,
+        tag: Option<&str>,
+    ) -> Result<Vec<Project>, RepositoryError> {
         let page = page.max(1);
         let size = size.max(1);
         let skip = ((page - 1) * size) as usize;
@@ -197,8 +207,6 @@ where
     Ok((item, body.to_string()))
 }
 
-
-
 fn read_file(path: &Path) -> Result<String, RepositoryError> {
     fs::read_to_string(path).map_err(|err| {
         RepositoryError::InOut(io::Error::new(
@@ -256,9 +264,7 @@ fn next_index(content_dir: &Path) -> Result<u16, RepositoryError> {
         Some(name) => {
             let (index, _) = parse_filename(name)?;
             index.checked_add(1).ok_or_else(|| {
-                RepositoryError::InOut(io::Error::other(
-                    "index overflow: maximum entries reached",
-                ))
+                RepositoryError::InOut(io::Error::other("index overflow: maximum entries reached"))
             })
         }
         None => Ok(1),

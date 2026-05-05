@@ -11,7 +11,12 @@ pub enum RepositoryError {
 }
 
 pub trait PublishedReader<S, L>: Send + Sync {
-    fn list_published(&self, page: u16, size: u16, tag: Option<&str>) -> Result<Vec<L>, RepositoryError>;
+    fn list_published(
+        &self,
+        page: u16,
+        size: u16,
+        tag: Option<&str>,
+    ) -> Result<Vec<L>, RepositoryError>;
     fn get_published(&self, slug: &str) -> Result<S, RepositoryError>;
 }
 

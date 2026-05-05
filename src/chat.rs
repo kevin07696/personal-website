@@ -1,10 +1,10 @@
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use reqwest::RequestBuilder;
 use serde_json::Value;
 use tokio::sync::RwLock;
@@ -88,7 +88,9 @@ async fn authed_request(
     session_id: &str,
 ) -> Result<RequestBuilder, Response> {
     let base = rag_base_url();
-    let mut req = client().request(method, url).header("X-Session-Id", session_id);
+    let mut req = client()
+        .request(method, url)
+        .header("X-Session-Id", session_id);
     match identity_token(&base).await {
         Ok(Some(t)) => req = req.bearer_auth(t),
         Ok(None) => {}
