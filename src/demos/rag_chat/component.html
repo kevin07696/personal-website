@@ -581,7 +581,8 @@
                 const specs = this.parseSpecs(facts.specs);
                 if (specs.trim) parts.push(`trim: ${specs.trim}`);
                 if (typeof specs.horsepower === 'number') parts.push(`${specs.horsepower} hp`);
-                if (specs.condition) parts.push(specs.condition);
+                if (specs.condition) parts.push(`condition: ${specs.condition}`);
+                if (facts.exterior_color) parts.push(`color: ${facts.exterior_color}`);
                 if (typeof specs.accidents === 'number') {
                     parts.push(specs.accidents === 0 ? 'no accidents' : `${specs.accidents} accident${specs.accidents === 1 ? '' : 's'}`);
                 }
@@ -685,10 +686,6 @@
                     lines.push(`${i + 1}. ${heading}`);
                     const metricRows = this.formatStats(b.stats);
                     metricRows.forEach(r => lines.push(`   ${r}`));
-                    if (b.summary) {
-                        if (metricRows.length) lines.push('');
-                        lines.push(`   ${b.summary}`);
-                    }
                     lines.push('');
                 });
                 return lines.join('\n').trim();
