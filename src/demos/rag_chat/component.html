@@ -50,8 +50,11 @@
                     <span class="rag-chat__time" x-show="msg.timestamp" x-text="formatTime(msg.timestamp)"></span>
                 </div>
                 <div class="rag-chat__msg-body">
-                    <template x-if="msg.role === 'user' || msg.kind === 'plain'">
+                    <template x-if="msg.role === 'user'">
                         <p x-text="msg.content"></p>
+                    </template>
+                    <template x-if="msg.role === 'assistant' && msg.kind === 'plain'">
+                        <p x-html="formatInline(msg.content)"></p>
                     </template>
                     <template x-if="msg.role === 'assistant' && msg.kind === 'refused'">
                         <p class="rag-chat__refusal" x-text="msg.content"></p>
@@ -382,6 +385,19 @@
     }
     function safeLocalRemove(key) {
         try { localStorage.removeItem(key); } catch (e) {}
+    }
+    function escapeHtml(s) {
+        return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+    function formatInlineMarkdown(s) {
+        return escapeHtml(s)
+            .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+            .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
     }
     let workerInstance = null;
     let workerNextId = 0;
@@ -928,6 +944,9 @@
                 if (!ts) return '';
                 const d = new Date(ts);
                 return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            },
+            formatInline(s) {
+                return formatInlineMarkdown(s || '');
             },
             pushRefusal(content) {
                 this.messages.push({ role: 'assistant', content, kind: 'refused', timestamp: Date.now() });
