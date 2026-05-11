@@ -62,6 +62,13 @@
                 </div>
             </div>
         </template>
+        <template x-if="loading">
+            <div class="rag-chat__msg rag-chat__msg--assistant rag-chat__loader" :style="`--loader-color: ${loadingColor}`" aria-live="polite" aria-label="Assistant is thinking">
+                <span class="rag-chat__loader-glyph" aria-hidden="true">✢</span>
+                <span class="rag-chat__loader-verb" aria-hidden="true" x-text="loadingVerb"></span>
+                <span class="rag-chat__loader-ellipsis" aria-hidden="true">…</span>
+            </div>
+        </template>
         <template x-if="error">
             <div class="rag-chat__error" x-text="error"></div>
         </template>
@@ -332,6 +339,31 @@
         white-space: pre-wrap;
         overflow-x: auto;
     }
+    .rag-chat__loader {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.95rem;
+        line-height: 1.55;
+        color: var(--loader-color, var(--text-mid));
+    }
+    .rag-chat__loader-glyph {
+        display: inline-block;
+        animation: ragChatLoaderSpin 1.6s linear infinite;
+    }
+    .rag-chat__loader-verb,
+    .rag-chat__loader-ellipsis {
+        display: inline-block;
+    }
+    @keyframes ragChatLoaderSpin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .rag-chat__loader-glyph {
+            animation: none;
+        }
+    }
 </style>
 
 <script>
@@ -419,11 +451,22 @@
         return workerInstance;
     }
 
+    const LOADING_VERBS = [
+        'Zigzagging', 'Noodling', 'Marinating', 'Pondering',
+        'Tinkering', 'Wandering', 'Brewing', 'Untangling',
+        'Spelunking', 'Tumbling', 'Fermenting', 'Doodling',
+    ];
+    const LOADING_COLORS = [
+        'var(--green)', 'var(--heading)', 'var(--text-mid)', 'var(--text-light)',
+    ];
+
     function ragChatFactory() {
         return {
             input: '',
             messages: [],
             loading: false,
+            loadingVerb: '',
+            loadingColor: '',
             error: '',
             recording: false,
             transcribing: false,
@@ -897,6 +940,8 @@
                 this.error = '';
                 this.messages.push({ role: 'user', content: text, kind: 'plain', timestamp: Date.now() });
                 this.input = '';
+                this.loadingVerb = LOADING_VERBS[Math.floor(Math.random() * LOADING_VERBS.length)];
+                this.loadingColor = LOADING_COLORS[Math.floor(Math.random() * LOADING_COLORS.length)];
                 this.loading = true;
                 this.scrollToBottom();
                 try {
