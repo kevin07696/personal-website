@@ -32,7 +32,9 @@ pub trait Demo: Send + Sync {
 }
 
 pub struct DemoRegistry {
-    demos: HashMap<&'static str, Arc<dyn Demo>>,
+    // `pub(crate)` so unit tests in this crate can construct a registry
+    // directly with a fixture demo. External callers still go through `new()`.
+    pub(crate) demos: HashMap<&'static str, Arc<dyn Demo>>,
 }
 
 impl DemoRegistry {
@@ -105,5 +107,44 @@ mod tests {
         assert_eq!(body["status"], 503);
         assert_eq!(body["title"], "Demo unavailable");
         assert!(body["detail"].as_str().unwrap().contains("maintenance"));
+    }
+
+    #[test]
+    fn registry_render_swaps_to_maintenance_when_demo_is_in_maintenance() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        struct ToggleDemo {
+            flag: AtomicBool,
+        }
+
+        impl Demo for ToggleDemo {
+            fn slug(&self) -> &'static str {
+                "toggle"
+            }
+            fn render(&self) -> &'static str {
+                "<p>live</p>"
+            }
+            fn maintenance_html(&self) -> &'static str {
+                "<p>down</p>"
+            }
+            fn is_in_maintenance(&self) -> bool {
+                self.flag.load(Ordering::SeqCst)
+            }
+            fn routes(&self) -> Router<Arc<AppState>> {
+                Router::new()
+            }
+        }
+
+        let demo = Arc::new(ToggleDemo {
+            flag: AtomicBool::new(false),
+        });
+        let mut demos: std::collections::HashMap<&'static str, Arc<dyn Demo>> =
+            std::collections::HashMap::new();
+        demos.insert("toggle", demo.clone());
+        let registry = DemoRegistry { demos };
+
+        assert_eq!(registry.render("toggle"), Some("<p>live</p>"));
+        demo.flag.store(true, Ordering::SeqCst);
+        assert_eq!(registry.render("toggle"), Some("<p>down</p>"));
     }
 }

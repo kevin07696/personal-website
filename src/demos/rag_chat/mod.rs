@@ -44,9 +44,18 @@ impl Demo for RagChat {
 mod tests {
     use super::*;
     use crate::demos::Demo;
+    use std::sync::Mutex;
+
+    // Serializes env-var-mutating tests in this module so they don't race.
+    // `cargo test` runs tests in parallel within a single process, and
+    // `set_var`/`remove_var` are `unsafe` in Rust 2024 because concurrent
+    // reads from other threads are UB. Holding this lock across the env
+    // mutation and the subsequent read keeps these tests sound.
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn maintenance_off_by_default() {
+        let _guard = ENV_LOCK.lock().unwrap();
         unsafe {
             std::env::remove_var("DEMO_RAG_CHAT_MAINTENANCE");
         }
@@ -56,6 +65,7 @@ mod tests {
 
     #[test]
     fn maintenance_on_when_env_var_is_one() {
+        let _guard = ENV_LOCK.lock().unwrap();
         unsafe {
             std::env::set_var("DEMO_RAG_CHAT_MAINTENANCE", "1");
         }
@@ -69,6 +79,7 @@ mod tests {
 
     #[test]
     fn maintenance_off_when_env_var_is_anything_else() {
+        let _guard = ENV_LOCK.lock().unwrap();
         unsafe {
             std::env::set_var("DEMO_RAG_CHAT_MAINTENANCE", "0");
         }
