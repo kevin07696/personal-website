@@ -1,16 +1,34 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use axum::Json;
 use axum::Router;
+use axum::http::StatusCode;
+use axum::middleware;
+use axum::response::{IntoResponse, Response};
 
 use crate::handler::AppState;
 
 pub mod rag_chat;
 
+/// A demo component that renders inside the project page and registers
+/// its own API routes.
+///
+/// Maintenance convention: `is_in_maintenance` reads `DEMO_{SLUG}_MAINTENANCE`
+/// where SLUG is the demo's slug upper-snake-cased (e.g. "rag-chat" -> "RAG_CHAT").
+/// Set the env var to "1" to flip the demo into maintenance mode. Any other
+/// value (or unset) leaves it live.
 pub trait Demo: Send + Sync {
     fn slug(&self) -> &'static str;
     fn render(&self) -> &'static str;
     fn routes(&self) -> Router<Arc<AppState>>;
+
+    /// Returns true when this demo should be hidden behind a maintenance
+    /// message and its API routes should 503.
+    fn is_in_maintenance(&self) -> bool;
+
+    /// HTML fragment shown in place of `render()` while in maintenance.
+    fn maintenance_html(&self) -> &'static str;
 }
 
 pub struct DemoRegistry {
@@ -26,13 +44,66 @@ impl DemoRegistry {
     }
 
     pub fn render(&self, slug: &str) -> Option<&'static str> {
-        self.demos.get(slug).map(|d| d.render())
+        self.demos.get(slug).map(|d| {
+            if d.is_in_maintenance() {
+                d.maintenance_html()
+            } else {
+                d.render()
+            }
+        })
     }
 
     pub fn merge_routes(&self, mut router: Router<Arc<AppState>>) -> Router<Arc<AppState>> {
         for demo in self.demos.values() {
-            router = router.merge(demo.routes());
+            let d = demo.clone();
+            let demo_routes = demo.routes().layer(middleware::from_fn(
+                move |req: axum::extract::Request, next: middleware::Next| {
+                    let d = d.clone();
+                    async move {
+                        if d.is_in_maintenance() {
+                            return maintenance_response().into_response();
+                        }
+                        next.run(req).await
+                    }
+                },
+            ));
+            router = router.merge(demo_routes);
         }
         router
+    }
+}
+
+/// Standard 503 response used when a demo is in maintenance mode.
+/// Body shape matches `upstream_error` in `rag_chat/handler.rs` so the
+/// existing demo frontends already render the `detail` field correctly.
+fn maintenance_response() -> Response {
+    let body = serde_json::json!({
+        "type": "maintenance",
+        "status": 503,
+        "title": "Demo unavailable",
+        "detail": "This demo is temporarily down for maintenance. Please try again later.",
+    });
+    (StatusCode::SERVICE_UNAVAILABLE, Json(body)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::to_bytes;
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+
+    #[tokio::test]
+    async fn maintenance_response_returns_503_with_json_body() {
+        let resp = maintenance_response().into_response();
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+        let body_bytes = to_bytes(resp.into_body(), 1024).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body_bytes).unwrap();
+
+        assert_eq!(body["type"], "maintenance");
+        assert_eq!(body["status"], 503);
+        assert_eq!(body["title"], "Demo unavailable");
+        assert!(body["detail"].as_str().unwrap().contains("maintenance"));
     }
 }
