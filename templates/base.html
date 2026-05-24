@@ -341,6 +341,27 @@
 
         [x-cloak] { display: none !important; }
 
+        /* pulldown-cmark renders each footnote definition as
+           <div><sup class="footnote-definition-label">N</sup><p>text</p></div>.
+           The <sup> superscripts the number and the <p> is block-level, so by
+           default the number sits alone above its reference text. Lay them out
+           as a single baseline-aligned row that reads like a normal numbered
+           reference list, while inline .footnote-reference markers stay raised. */
+        .footnote-definition {
+            display: flex;
+            gap: 0.4rem;
+            font-size: 0.9rem;
+            align-items: baseline;
+        }
+        .footnote-definition-label {
+            vertical-align: baseline;
+            font-size: inherit;
+            top: 0;
+            flex-shrink: 0;
+        }
+        .footnote-definition-label::after { content: "."; }
+        .footnote-definition p { margin: 0; }
+
         @media (max-width: 600px) {
             nav { padding: 1rem 1rem; gap: 1rem; }
             .nav-links { gap: 0.75rem; }

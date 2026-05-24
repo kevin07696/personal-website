@@ -67,14 +67,31 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
 impl ContentWriter for MarkdownBlogPostRepository {
     fn create(&self, slug: &str) -> Result<(), RepositoryError> {
         create_entry(&self.content_dir, slug, |suffix| {
-            format!(
-                "---\nslug: {slug}\ntitle: \"\"\ntags: []\nimage_url: null\n{suffix}---\n\nadd content here\n"
-            )
+            blog_scaffold(slug, suffix)
         })
     }
     fn update_status(&self, slug: &str) -> Result<(), RepositoryError> {
         update_status_entry::<BlogPost>(&self.content_dir, slug)
     }
+}
+
+/// Build the starting markdown for a new blog post. Includes the canonical
+/// references skeleton so every post starts with the right structure: a rule
+/// separator, a `## References` heading, and a commented footnote example.
+/// The comment also records the one footnote gotcha worth knowing — the
+/// renderer numbers footnotes by order of first reference in the prose, not
+/// by the label you type, so labels should be kept in appearance order.
+fn blog_scaffold(slug: &str, suffix: &str) -> String {
+    format!(
+        "---\nslug: {slug}\ntitle: \"\"\ntags: []\nimage_url: null\n{suffix}---\n\n\
+         add content here\n\n\
+         ---\n\n\
+         ## References\n\n\
+         <!-- Cite sources with footnotes. In the prose, mark a claim: ...claim.[^1]\n\
+         \x20    Define the sources below. Footnotes render numbered by ORDER OF FIRST\n\
+         \x20    REFERENCE in the text, not by label, so keep labels in appearance order.\n\
+         [^1]: Author, [Title](https://example.com) -->\n"
+    )
 }
 
 pub struct MarkdownProjectRepository {
@@ -404,6 +421,31 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn blog_scaffold_includes_references_skeleton() {
+        let suffix = "created_at: 2026-01-01T00:00:00Z\nis_published: false\n";
+        let body = blog_scaffold("my-post", suffix);
+
+        // Frontmatter still present and slug-filled.
+        assert!(body.contains("slug: my-post"));
+        assert!(body.contains(suffix));
+        // References skeleton scaffolded so the author starts from the
+        // canonical format and can't forget the section.
+        assert!(
+            body.contains("\n---\n"),
+            "missing horizontal-rule separator"
+        );
+        assert!(body.contains("## References"));
+        assert!(
+            body.contains("[^1]:"),
+            "missing footnote definition example"
+        );
+        assert!(
+            body.contains("ORDER OF FIRST"),
+            "missing numbering gotcha note"
+        );
     }
 
     #[test]
