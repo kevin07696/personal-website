@@ -83,6 +83,8 @@ struct BlogPostTemplate {
     image_url: Option<String>,
     content: String,
     tags: Vec<String>,
+    published: String,
+    updated: Option<String>,
 }
 
 pub async fn handle_blogpost(
@@ -94,6 +96,8 @@ pub async fn handle_blogpost(
         Err(_) => return Html("<h1>404 - Not Found</h1>".to_string()),
     };
 
+    let (published, updated) = post.status.display_dates();
+
     render(&BlogPostTemplate {
         back_url: "/blog/list".to_string(),
         back_label: "posts".to_string(),
@@ -101,6 +105,8 @@ pub async fn handle_blogpost(
         image_url: post.image_url,
         content: markdown_to_html(&post.content),
         tags: post.tags,
+        published,
+        updated,
     })
 }
 

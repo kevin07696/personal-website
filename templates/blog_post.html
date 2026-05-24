@@ -18,10 +18,19 @@
         border-radius: 3px;
         font-size: 0.85rem;
     }
+
+    .post-dates {
+        color: var(--text-light);
+        font-size: 0.85rem;
+        margin-top: 0.35rem;
+    }
 </style>
 {% endblock %}
 
 {% block detail_meta %}
+<p class="post-dates">
+    Published {{ published }}{% match updated %}{% when Some with (u) %} &middot; Updated {{ u }}{% when None %}{% endmatch %}
+</p>
 {% if !tags.is_empty() %}
 <div class="post-tags">
     {% for tag in tags %}<span>{{ tag }}</span>{% endfor %}
