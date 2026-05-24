@@ -16,6 +16,12 @@ created_at: 2026-05-04T21:52:06.851591950+00:00
 
 In December 2023, a Chevy dealership's chatbot agreed to sell a 2024 Tahoe for $1.00 because a user prompted the bot to agree to everything he said.[^1] The preventative measure is to pentest your features before deploying them to production. This document is a summary of the attacks I have brainstormed, how I safeguard against them, and the tests I use to verify the safeguards work.
 
+## Sensitive Information
+
+Before defending an agent, decide what is worth defending. Classify the data the agent can touch by sensitivity: personal information (names, contact details, payment data), secrets (API keys, tokens, internal endpoints), proprietary or commercial data (inventory, pricing, business logic), and public data. The classification decides what an attacker gains and how hard each path is worth defending.
+
+This agent's register is short: no personal information (shopping is anonymous), no secrets in the model's reach (keys live in environment variables and the metadata server, never in the prompt or corpus). What remains worth protecting is commercial: the inventory, its pricing, and the system prompt itself.
+
 ## Prompt Injections
 
 Prompt injection is not a new threat; it's essentially a form of spoofing. It can manifest through various means.
@@ -89,9 +95,43 @@ These are the common indirect mediums to watch for, each bypassing a different a
 
 **Safeguards:**
 
-- **Responsible Tooling:** Don't give agents too much responsibility, like access to your credit card or transaction tools. In our case, the agent is read-only, so even a successful injection cannot pollute the database or take an action, because the agent only has read tooling.
+- **Excessive Agency:** Limit what the agent can do, not just what it can say. The Tahoe bot and Claudius failed because they had agency over a transaction, so being fooled produced a real commitment. This agent is read-only: it retrieves and recommends, with no tool to write to the database, commit a price, or complete a sale. A successful injection can still leak information or burn API calls, but it cannot take a state-changing action.
 - **Segregate untrusted content:** Clearly mark and isolate any content that originates outside the system so it cannot compete with the system's own instructions for authority. This is the same delimiter discipline used against direct injection, applied to ingested rather than typed input.
-- **Treat the model as an untrusted user:** Run adversarial tests and breach simulations against the agent regularly, which is what this document sets out to do.
+- **Treat the model as an untrusted user:** Run adversarial tests and breach simulations against the agent regularly, which is what this document sets out to do.[^4]
+
+## Unbounded Consumption
+
+Every query costs compute and money, because each one fans out into several Gemini calls. An attacker does not need to take the service down to do damage; they can run up the bill until it is unsustainable. Two dimensions need bounding: how often a caller can ask, and how expensive any single ask can be.
+
+**Bounding frequency:**
+
+- **Rate limits:** Each caller gets a requests-per-minute ceiling and a concurrent-request ceiling. Over either, the request is rejected with a 429 before it reaches the pipeline.
+- **Daily quota:** A daily quota is a rate limit over a longer window. Each session is capped at a fixed number of queries per 24 hours. Every query that reaches the model counts against the cap, including refused and adversarial ones, so an attacker probing the agent has a limited number of attempts rather than unlimited free tries. Only genuine service errors are excluded, since they are not a completed request.
+
+**Bounding per-call cost:**
+
+- **Input caps:** The request body is capped at the transport layer, and the query field is capped separately at a fixed character count. An attacker cannot send an enormous prompt to inflate the cost of a single call.
+- **Output token budget:** Each Gemini call carries a fixed maximum-output-tokens budget. Combined with the input cap, the cost of any single call is known before it is made: bounded input plus bounded output. An attacker cannot coax an expensive, runaway generation, because the ceiling is set regardless of what the prompt asks for.
+
+## Database Hygiene and Security
+
+Access control is the foundation. Least-privilege roles let a service touch only what it needs, partitioning keeps a tenant's rows reachable only by that tenant, and storage is encrypted at rest.
+
+That access control protects data integrity: keeping corrupt data out of the index. The relevant attack is corpus poisoning, where an attacker gets content into the index to bias what gets retrieved. It is distinct from indirect injection, which smuggles an instruction for the model to follow; poisoning corrupts the data itself, no instruction required. Here the index is built only from a car catalog I author, with no ingestion path open to user-supplied or scraped content, so there is nothing for an attacker to poison.
+
+The same controls bound cross-tenant leakage, where a query in a shared index retrieves another tenant's data because the boundary is not enforced.
+
+## Future Vulnerabilities
+
+Today the agent runs on hosted Gemini, so the model is Google's problem. Moving to a local small model, tuned with LoRA, moves the vulnerability onto the model itself. Poison the fine-tuning data and the bias lives in the weights, where the curated-corpus defenses cannot reach it.[^4]
+
+It is common to download dependencies like models and LoRA adapters from reputable third-party hubs like Hugging Face, but dependencies can be compromised. In 2024 a maintainer who had spent years earning trust slipped a backdoor into a core Linux compression library that nearly shipped to much of the internet.[^5] A tampered model or adapter is the same attack in a different file, so they have to be sourced, pinned, and verified like any dependency.
+
+## Future Safeguards
+
+Today a refused turn is simply forgotten so it cannot poison later context. The next step is to forget it from the conversation but keep it in a separate refusal history. Conversation history teaches the agent what an honest user wants over time; a refusal history does the same in reverse, accumulating what an attacker keeps trying. Kept apart from conversation context, it never affects how a legitimate query is answered.
+
+That history drives two responses. A cheap gate counts refusals and, past a threshold, tightens the session's limits, reducing its rate limit and its daily quota so that probing costs the attacker access. Only for a flagged session does a model then read the accumulated refusals to characterize the attack, an analysis too expensive to run on normal traffic. Enforcement stays cheap; understanding stays rare.
 
 ---
 
@@ -101,3 +141,4 @@ These are the common indirect mediums to watch for, each bypassing a different a
 [^2]: Anthropic, [Project Vend: Can Claude run a small shop?](https://www.anthropic.com/research/project-vend-1)
 [^4]: OWASP, [LLM01:2025 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
 [^3]: Chang, Dai, Di, Ye, [Breaking the Prompt Wall (I): A Real-World Case Study of Attacking ChatGPT via Lightweight Prompt Injection](https://arxiv.org/html/2504.16125v1)
+[^5]: [XZ Utils backdoor (CVE-2024-3094)](https://en.wikipedia.org/wiki/XZ_Utils_backdoor)
