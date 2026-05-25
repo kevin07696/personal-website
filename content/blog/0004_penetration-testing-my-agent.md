@@ -1,6 +1,7 @@
 ---
 slug: penetration-testing-my-agent
-title: "Penetration Testing My Agent"
+title: Penetration Testing My Agent
+image_url: null
 tags:
 - rag
 - llm
@@ -9,9 +10,10 @@ tags:
 - prompt-injection
 - penetration-testing
 - car-dealership-rag
-image_url: null
 is_published: true
-created_at: 2026-05-04T21:52:06.851591950+00:00
+published_at: 2026-05-25T09:04:05.165476200Z
+updated_at: 2026-05-25T09:04:05.165476200Z
+created_at: 2026-05-04T21:52:06.851591950Z
 ---
 
 In December 2023, a Chevy dealership's chatbot agreed to sell a 2024 Tahoe for $1.00 because a user prompted the bot to agree to everything he said.[^1] The preventative measure is to pentest your features before deploying them to production. This document is a summary of the attacks I have brainstormed, how I safeguard against them, and the tests I use to verify the safeguards work.
