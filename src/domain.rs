@@ -10,12 +10,20 @@ pub struct PublishStatus {
 }
 
 impl PublishStatus {
+    /// The date a post is sorted and dated by: its published date, falling
+    /// back to its created date when it has never been published. Used both
+    /// for ordering lists newest-first and for the displayed published date,
+    /// so the order a post sorts in matches the date it shows.
+    pub fn effective_date(&self) -> DateTime<Utc> {
+        self.published_at.unwrap_or(self.created_at)
+    }
+
     /// Reader-facing dates for a post: the published date (falling back to
     /// the created date for drafts), and an optional "updated" date shown
     /// only when the post was edited on a later calendar day than it was
     /// published. Formatted as a calendar date, e.g. "May 24, 2026".
     pub fn display_dates(&self) -> (String, Option<String>) {
-        let published = self.published_at.unwrap_or(self.created_at);
+        let published = self.effective_date();
         let updated = self
             .updated_at
             .filter(|u| u.date_naive() > published.date_naive());
@@ -117,6 +125,15 @@ mod tests {
             updated_at: updated,
             created_at: created,
         }
+    }
+
+    #[test]
+    fn effective_date_prefers_published_at_then_falls_back_to_created() {
+        let with_pub = status(at(2026, 1, 1), Some(at(2026, 5, 4)), None);
+        assert_eq!(with_pub.effective_date(), at(2026, 5, 4));
+
+        let draft = status(at(2026, 1, 1), None, None);
+        assert_eq!(draft.effective_date(), at(2026, 1, 1));
     }
 
     #[test]

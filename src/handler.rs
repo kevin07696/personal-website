@@ -199,14 +199,18 @@ struct ProfileTemplate {
     recent_projects: Vec<Project>,
 }
 
+/// How many recent posts and projects the front page teases before the
+/// reader follows "View all" to the full list.
+const FRONT_PAGE_ITEMS: u16 = 3;
+
 pub async fn handle_profile(State(state): State<Arc<AppState>>) -> Html<String> {
     let recent_posts = state
         .blog_repo
-        .list_published(1, 3, None)
+        .list_published(1, FRONT_PAGE_ITEMS, None)
         .unwrap_or_default();
     let recent_projects = state
         .project_repo
-        .list_published(1, 3, None)
+        .list_published(1, FRONT_PAGE_ITEMS, None)
         .unwrap_or_default();
 
     render(&ProfileTemplate {

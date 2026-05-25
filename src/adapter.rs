@@ -31,8 +31,7 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
         let size = size.max(1);
         let skip = ((page - 1) * size) as usize;
         let names = read_sorted_entries(&self.content_dir)?;
-        let mut results: Vec<PostSummary> = Vec::new();
-        let mut matched_count: usize = 0;
+        let mut matched: Vec<PostSummary> = Vec::new();
 
         for name in &names {
             let path = self.content_dir.join(name);
@@ -48,16 +47,15 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
             {
                 continue;
             }
-            if matched_count >= skip {
-                results.push(item);
-                if results.len() >= size as usize {
-                    break;
-                }
-            }
-            matched_count += 1;
+            matched.push(item);
         }
 
-        Ok(results)
+        // Newest first, by published date (created date for unpublished
+        // drafts). Sorting after collecting all matches lets the order
+        // reflect dates rather than filename index.
+        matched.sort_by_key(|m| std::cmp::Reverse(m.status().effective_date()));
+
+        Ok(matched.into_iter().skip(skip).take(size as usize).collect())
     }
 }
 
@@ -117,8 +115,7 @@ impl PublishedReader<Project, Project> for MarkdownProjectRepository {
         let size = size.max(1);
         let skip = ((page - 1) * size) as usize;
         let names = read_sorted_entries(&self.content_dir)?;
-        let mut results: Vec<Project> = Vec::new();
-        let mut matched_count: usize = 0;
+        let mut matched: Vec<Project> = Vec::new();
 
         for name in &names {
             let path = self.content_dir.join(name);
@@ -134,16 +131,15 @@ impl PublishedReader<Project, Project> for MarkdownProjectRepository {
             {
                 continue;
             }
-            if matched_count >= skip {
-                results.push(item);
-                if results.len() >= size as usize {
-                    break;
-                }
-            }
-            matched_count += 1;
+            matched.push(item);
         }
 
-        Ok(results)
+        // Newest first, by published date (created date for unpublished
+        // drafts). Sorting after collecting all matches lets the order
+        // reflect dates rather than filename index.
+        matched.sort_by_key(|m| std::cmp::Reverse(m.status().effective_date()));
+
+        Ok(matched.into_iter().skip(skip).take(size as usize).collect())
     }
 }
 
