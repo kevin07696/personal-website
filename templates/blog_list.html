@@ -39,12 +39,12 @@
     }
 }">
     <div class="tag-filter">
-        {% for post in posts %}{% for tag in post.tags %}
+        {% for tag in tags.iter() %}
         <button
             x-on:click="filterByTag('{{ tag }}')"
             :class="{ 'active': tag === '{{ tag }}' }"
         >{{ tag }}</button>
-        {% endfor %}{% endfor %}
+        {% endfor %}
     </div>
 
     <ul class="list-feed" x-ref="feed">

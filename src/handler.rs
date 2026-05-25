@@ -60,6 +60,7 @@ fn render<T: Template>(template: &T) -> Html<String> {
 #[template(path = "templates/blog_list.html")]
 struct ListPostTemplate {
     posts: Vec<PostSummary>,
+    tags: Arc<Vec<String>>,
 }
 
 #[derive(Template)]
@@ -82,7 +83,8 @@ pub async fn handle_list_posts(
         return render(&BlogItemsFragment { posts });
     }
 
-    render(&ListPostTemplate { posts })
+    let tags = state.blog_repo.tags();
+    render(&ListPostTemplate { posts, tags })
 }
 
 // ── Blog detail ────────────────────────────────────
@@ -129,6 +131,7 @@ pub async fn handle_blogpost(
 #[template(path = "templates/project_list.html")]
 struct ListProjectTemplate {
     projects: Vec<Project>,
+    tags: Arc<Vec<String>>,
 }
 
 #[derive(Template)]
@@ -151,7 +154,8 @@ pub async fn handle_list_projects(
         return render(&ProjectItemsFragment { projects });
     }
 
-    render(&ListProjectTemplate { projects })
+    let tags = state.project_repo.tags();
+    render(&ListProjectTemplate { projects, tags })
 }
 
 // ── Project detail ─────────────────────────────────

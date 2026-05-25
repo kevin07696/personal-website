@@ -3,15 +3,20 @@ use chrono::Utc;
 use crate::domain::{BlogPost, HasPublishStatus, PostSummary, Project};
 use crate::port::{ContentWriter, PublishedReader, RepositoryError};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 use std::{fs, io};
 
 pub struct MarkdownBlogPostRepository {
     content_dir: PathBuf,
+    tags_cache: OnceLock<Arc<Vec<String>>>,
 }
 
 impl MarkdownBlogPostRepository {
     pub fn new(content_dir: PathBuf) -> Self {
-        Self { content_dir }
+        Self {
+            content_dir,
+            tags_cache: OnceLock::new(),
+        }
     }
 }
 
@@ -57,6 +62,16 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
 
         Ok(matched.into_iter().skip(skip).take(size as usize).collect())
     }
+
+    fn tags(&self) -> Arc<Vec<String>> {
+        self.tags_cache
+            .get_or_init(|| {
+                let tags = collect_published_tags::<PostSummary>(&self.content_dir, |p| &p.tags)
+                    .unwrap_or_default();
+                Arc::new(tags)
+            })
+            .clone()
+    }
 }
 
 impl ContentWriter for MarkdownBlogPostRepository {
@@ -91,11 +106,15 @@ fn blog_scaffold(slug: &str, suffix: &str) -> String {
 
 pub struct MarkdownProjectRepository {
     content_dir: PathBuf,
+    tags_cache: OnceLock<Arc<Vec<String>>>,
 }
 
 impl MarkdownProjectRepository {
     pub fn new(content_dir: PathBuf) -> Self {
-        Self { content_dir }
+        Self {
+            content_dir,
+            tags_cache: OnceLock::new(),
+        }
     }
 }
 
@@ -140,6 +159,16 @@ impl PublishedReader<Project, Project> for MarkdownProjectRepository {
         matched.sort_by_key(|m| std::cmp::Reverse(m.status().effective_date()));
 
         Ok(matched.into_iter().skip(skip).take(size as usize).collect())
+    }
+
+    fn tags(&self) -> Arc<Vec<String>> {
+        self.tags_cache
+            .get_or_init(|| {
+                let tags = collect_published_tags::<Project>(&self.content_dir, |p| &p.tags)
+                    .unwrap_or_default();
+                Arc::new(tags)
+            })
+            .clone()
     }
 }
 
@@ -352,9 +381,57 @@ fn read_sorted_entries(content_dir: &Path) -> Result<Vec<String>, RepositoryErro
     Ok(names)
 }
 
+/// Sort tags alphabetically and remove duplicates.
+fn dedup_sort_tags(mut tags: Vec<String>) -> Vec<String> {
+    tags.sort();
+    tags.dedup();
+    tags
+}
+
+/// Gather the sorted, deduplicated tags across every published entry in a
+/// content directory. `T` is the metadata type to deserialize (it carries
+/// the publish status and tags). Errors reading an individual entry abort
+/// the scan, matching the rest of the repository's behavior.
+fn collect_published_tags<T>(
+    content_dir: &Path,
+    extract_tags: impl Fn(&T) -> &[String],
+) -> Result<Vec<String>, RepositoryError>
+where
+    T: serde::de::DeserializeOwned + HasPublishStatus,
+{
+    let names = read_sorted_entries(content_dir)?;
+    let mut all_tags: Vec<String> = Vec::new();
+
+    for name in &names {
+        let path = content_dir.join(name);
+        let raw = read_file(&path)?;
+        let (metadata, _body) = parse_metadata(&raw, &path)?;
+        let item: T = deserialize(metadata, &path)?;
+        if item.status().is_published {
+            all_tags.extend(extract_tags(&item).iter().cloned());
+        }
+    }
+
+    Ok(dedup_sort_tags(all_tags))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dedup_sort_tags_dedups_and_sorts() {
+        let input = vec![
+            "rag".to_string(),
+            "llm".to_string(),
+            "ai".to_string(),
+            "rag".to_string(),
+            "postgres".to_string(),
+            "ai".to_string(),
+        ];
+        let out = dedup_sort_tags(input);
+        assert_eq!(out, vec!["ai", "llm", "postgres", "rag"]);
+    }
 
     #[test]
     fn parse_filename_cases() {
