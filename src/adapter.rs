@@ -2,7 +2,6 @@ use chrono::Utc;
 
 use crate::domain::{BlogPost, HasPublishStatus, PostSummary, Project};
 use crate::port::{ContentWriter, PublishedReader, RepositoryError};
-use crate::service::markdown_to_preview;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
@@ -38,7 +37,7 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
         for name in &names {
             let path = self.content_dir.join(name);
             let raw = read_file(&path)?;
-            let (metadata, body) = parse_metadata(&raw, &path)?;
+            let (metadata, _body) = parse_metadata(&raw, &path)?;
             let item: PostSummary = deserialize(metadata, &path)?;
 
             if !item.status().is_published {
@@ -50,8 +49,6 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
                 continue;
             }
             if matched_count >= skip {
-                let mut item = item;
-                item.preview = markdown_to_preview(body, 160);
                 results.push(item);
                 if results.len() >= size as usize {
                     break;

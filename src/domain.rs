@@ -61,8 +61,6 @@ pub struct PostSummary {
     pub title: String,
     pub image_url: Option<String>,
     pub tags: Vec<String>,
-    #[serde(default)]
-    pub preview: String,
     #[serde(flatten)]
     pub status: PublishStatus,
 }
