@@ -129,9 +129,11 @@ It is common to download dependencies like models and LoRA adapters from reputab
 
 ## Future Safeguards
 
-Today a refused turn is simply forgotten so it cannot poison later context. The next step is to forget it from the conversation but keep it in a separate refusal history. Conversation history teaches the agent what an honest user wants over time; a refusal history does the same in reverse, accumulating what an attacker keeps trying. Kept apart from conversation context, it never affects how a legitimate query is answered.
+Today a refused turn is simply forgotten so it cannot poison later context. The next step is to keep it instead in a separate refusal history. Conversation history teaches the agent what an honest user wants; the refusal history does the reverse, accumulating what an attacker keeps trying. The two never mix, so the adversarial record cannot color how a legitimate query is answered.
 
-That history drives two responses. A cheap gate counts refusals and, past a threshold, tightens the session's limits, reducing its rate limit and its daily quota so that probing costs the attacker access. Only for a flagged session does a model then read the accumulated refusals to characterize the attack, an analysis too expensive to run on normal traffic. Enforcement stays cheap; understanding stays rare.
+The router only decides whether a query matches an allowed path. A second call would run in parallel on every turn to ask the other question, is the user hostile, judging against the refusal history rather than the conversation. It grows more suspicious as that history grows: a first refusal reads as a confused user, a long history as a probing attacker. It would work from snippets of past probes wrapped as data, never instructions, so the detector cannot be turned against itself. A positive verdict tightens the session's rate limit and quota, and appends to the history, so a confirmed injection sharpens the next judgment.
+
+That history has to outlive the session, because the attacker wants it gone. Handing it back to the client signed with an HMAC is tempting but useless here: nothing forces an attacker to send the token back. Adversarial state has to live server-side, keyed on something like IP rather than session, so starting a new session no longer wipes the record. It is not perfect, but it raises the cost of starting over.
 
 ---
 
