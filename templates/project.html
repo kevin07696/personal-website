@@ -41,6 +41,14 @@
         color: var(--text-light);
         margin-bottom: 0.5rem;
     }
+
+    .related-posts .list-item h2 {
+        font-size: 1.2rem;
+        font-family: inherit;
+        text-transform: none;
+        letter-spacing: normal;
+        color: var(--heading);
+    }
 </style>
 {% endblock %}
 
@@ -73,13 +81,8 @@
 <section class="related-posts">
     <h2>Related posts</h2>
     <ul class="home-list">
-        {% for post in related_posts %}
-        <li class="list-item">
-            <a href="/blog/{{ post.slug }}">
-                <h2>{{ post.title }}</h2>
-            </a>
-        </li>
-        {% endfor %}
+        {% let posts = related_posts %}
+        {% include "templates/_blog_items.html" %}
     </ul>
 </section>
 {% endif %}
