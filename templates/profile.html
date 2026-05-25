@@ -128,17 +128,8 @@
         <a href="/blog/list">View all &rarr;</a>
     </div>
     <ul class="home-list">
-        {% for post in recent_posts %}
-        <li class="list-item">
-            <a href="/blog/{{ post.slug }}">
-                <h2>{{ post.title }}</h2>
-                {% if !post.preview.is_empty() %}
-                    <p>{{ post.preview }}</p>
-                {% endif %}
-                <span class="read-more">Read more &rarr;</span>
-            </a>
-        </li>
-        {% endfor %}
+        {% let posts = recent_posts %}
+        {% include "templates/_blog_items.html" %}
     </ul>
 </section>
 {% endif %}
@@ -150,17 +141,8 @@
         <a href="/projects/list">View all &rarr;</a>
     </div>
     <ul class="home-list">
-        {% for project in recent_projects %}
-        <li class="list-item">
-            <a href="/projects/{{ project.slug }}">
-                <h2>{{ project.title }}</h2>
-                {% if !project.description.is_empty() %}
-                    <p>{{ project.description }}</p>
-                {% endif %}
-                <span class="read-more">Read more &rarr;</span>
-            </a>
-        </li>
-        {% endfor %}
+        {% let projects = recent_projects %}
+        {% include "templates/_project_items.html" %}
     </ul>
 </section>
 {% endif %}
