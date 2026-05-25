@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use askama::Template;
 use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
 use axum::response::Html;
 use serde::Deserialize;
 
@@ -9,6 +10,17 @@ use crate::demos::DemoRegistry;
 use crate::domain::{BlogPost, PostSummary, Project};
 use crate::port::PublishedReader;
 use crate::service::markdown_to_html;
+
+/// True when the request is an in-page `fetch()` (tag filter or infinite
+/// scroll) that wants only the list-item fragment, signalled by the
+/// `X-Requested-With: fetch` header the client sets. A direct browser
+/// navigation lacks the header and so receives the full styled page,
+/// even when it carries a `?tag=` or `?page=` query.
+fn is_fragment_request(headers: &HeaderMap) -> bool {
+    headers
+        .get("x-requested-with")
+        .is_some_and(|v| v == "fetch")
+}
 
 // ── Shared ─────────────────────────────────────────
 
@@ -58,6 +70,7 @@ struct BlogItemsFragment {
 
 pub async fn handle_list_posts(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Query(params): Query<Pagination>,
 ) -> Html<String> {
     let posts = state
@@ -65,7 +78,7 @@ pub async fn handle_list_posts(
         .list_published(params.page, params.size, params.tag.as_deref())
         .unwrap_or_default();
 
-    if params.page > 1 || params.tag.is_some() {
+    if is_fragment_request(&headers) {
         return render(&BlogItemsFragment { posts });
     }
 
@@ -126,6 +139,7 @@ struct ProjectItemsFragment {
 
 pub async fn handle_list_projects(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Query(params): Query<Pagination>,
 ) -> Html<String> {
     let projects = state
@@ -133,7 +147,7 @@ pub async fn handle_list_projects(
         .list_published(params.page, params.size, params.tag.as_deref())
         .unwrap_or_default();
 
-    if params.page > 1 || params.tag.is_some() {
+    if is_fragment_request(&headers) {
         return render(&ProjectItemsFragment { projects });
     }
 
