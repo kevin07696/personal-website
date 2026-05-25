@@ -260,6 +260,23 @@
 
         .list-item a:hover h2 { color: var(--green); }
 
+        .list-item-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .list-item-head h2 { margin-bottom: 0; }
+
+        .list-dates {
+            color: var(--text-light);
+            font-size: 0.82rem;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
         .list-item p {
             font-family: var(--serif);
             color: var(--text-mid);
