@@ -34,7 +34,7 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
     ) -> Result<Vec<PostSummary>, RepositoryError> {
         let page = page.max(1);
         let size = size.max(1);
-        let skip = ((page - 1) * size) as usize;
+        let skip = (page as usize - 1) * size as usize;
         let names = read_sorted_entries(&self.content_dir)?;
         let mut matched: Vec<PostSummary> = Vec::new();
 
@@ -48,7 +48,7 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
                 continue;
             }
             if let Some(t) = tag
-                && !item.tags.iter().any(|x| x == t)
+                && !item.tags.iter().any(|x| x.eq_ignore_ascii_case(t))
             {
                 continue;
             }
@@ -64,13 +64,7 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
     }
 
     fn tags(&self) -> Arc<Vec<String>> {
-        self.tags_cache
-            .get_or_init(|| {
-                let tags = collect_published_tags::<PostSummary>(&self.content_dir, |p| &p.tags)
-                    .unwrap_or_default();
-                Arc::new(tags)
-            })
-            .clone()
+        cached_tags::<PostSummary>(&self.tags_cache, &self.content_dir, |p| &p.tags)
     }
 }
 
@@ -132,7 +126,7 @@ impl PublishedReader<Project, Project> for MarkdownProjectRepository {
     ) -> Result<Vec<Project>, RepositoryError> {
         let page = page.max(1);
         let size = size.max(1);
-        let skip = ((page - 1) * size) as usize;
+        let skip = (page as usize - 1) * size as usize;
         let names = read_sorted_entries(&self.content_dir)?;
         let mut matched: Vec<Project> = Vec::new();
 
@@ -146,7 +140,7 @@ impl PublishedReader<Project, Project> for MarkdownProjectRepository {
                 continue;
             }
             if let Some(t) = tag
-                && !item.tags.iter().any(|x| x == t)
+                && !item.tags.iter().any(|x| x.eq_ignore_ascii_case(t))
             {
                 continue;
             }
@@ -162,13 +156,7 @@ impl PublishedReader<Project, Project> for MarkdownProjectRepository {
     }
 
     fn tags(&self) -> Arc<Vec<String>> {
-        self.tags_cache
-            .get_or_init(|| {
-                let tags = collect_published_tags::<Project>(&self.content_dir, |p| &p.tags)
-                    .unwrap_or_default();
-                Arc::new(tags)
-            })
-            .clone()
+        cached_tags::<Project>(&self.tags_cache, &self.content_dir, |p| &p.tags)
     }
 }
 
@@ -381,17 +369,46 @@ fn read_sorted_entries(content_dir: &Path) -> Result<Vec<String>, RepositoryErro
     Ok(names)
 }
 
-/// Sort tags alphabetically and remove duplicates.
+/// Normalize tags to lowercase, sort alphabetically, and remove duplicates,
+/// so tags differing only by case (e.g. "React" and "react") collapse into a
+/// single filter entry. Tag matching elsewhere is likewise case-insensitive.
 fn dedup_sort_tags(mut tags: Vec<String>) -> Vec<String> {
+    for tag in &mut tags {
+        *tag = tag.to_lowercase();
+    }
     tags.sort();
     tags.dedup();
     tags
 }
 
-/// Gather the sorted, deduplicated tags across every published entry in a
-/// content directory. `T` is the metadata type to deserialize (it carries
-/// the publish status and tags). Errors reading an individual entry abort
-/// the scan, matching the rest of the repository's behavior.
+/// Return the cached tag list, computing and caching it on first success.
+/// A scan error is logged and an empty list returned WITHOUT caching, so a
+/// transient filesystem error at first call doesn't poison the cache for the
+/// life of the process — the next call retries.
+fn cached_tags<T>(
+    cache: &OnceLock<Arc<Vec<String>>>,
+    content_dir: &Path,
+    extract_tags: impl Fn(&T) -> &[String],
+) -> Arc<Vec<String>>
+where
+    T: serde::de::DeserializeOwned + HasPublishStatus,
+{
+    if let Some(tags) = cache.get() {
+        return tags.clone();
+    }
+    match collect_published_tags::<T>(content_dir, extract_tags) {
+        Ok(tags) => cache.get_or_init(|| Arc::new(tags)).clone(),
+        Err(e) => {
+            eprintln!("failed to compute tags from {}: {e}", content_dir.display());
+            Arc::new(Vec::new())
+        }
+    }
+}
+
+/// Gather the deduplicated, normalized tags across every published entry in a
+/// content directory. `T` is the metadata type to deserialize (it carries the
+/// publish status and tags). Errors reading an individual entry abort the
+/// scan, matching the rest of the repository's behavior.
 fn collect_published_tags<T>(
     content_dir: &Path,
     extract_tags: impl Fn(&T) -> &[String],
@@ -431,6 +448,18 @@ mod tests {
         ];
         let out = dedup_sort_tags(input);
         assert_eq!(out, vec!["ai", "llm", "postgres", "rag"]);
+    }
+
+    #[test]
+    fn dedup_sort_tags_normalizes_case() {
+        let input = vec![
+            "React".to_string(),
+            "react".to_string(),
+            "REACT".to_string(),
+            "Rust".to_string(),
+        ];
+        let out = dedup_sort_tags(input);
+        assert_eq!(out, vec!["react", "rust"]);
     }
 
     #[test]

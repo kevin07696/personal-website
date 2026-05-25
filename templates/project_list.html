@@ -39,11 +39,12 @@
     }
 }">
     <div class="tag-filter">
-        {% for tag in tags.iter() %}
+        {% for t in tags.iter() %}
         <button
-            x-on:click="filterByTag('{{ tag }}')"
-            :class="{ 'active': tag === '{{ tag }}' }"
-        >{{ tag }}</button>
+            data-tag="{{ t }}"
+            x-on:click="filterByTag($el.dataset.tag)"
+            :class="{ 'active': tag === $el.dataset.tag }"
+        >{{ t }}</button>
         {% endfor %}
     </div>
 

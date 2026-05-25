@@ -74,15 +74,22 @@ pub async fn handle_list_posts(
     headers: HeaderMap,
     Query(params): Query<Pagination>,
 ) -> Html<String> {
-    let posts = state
-        .blog_repo
-        .list_published(params.page, params.size, params.tag.as_deref())
-        .unwrap_or_default();
-
+    // AJAX requests get the requested page as a fragment. A full-page
+    // request always renders page 1 so the server-rendered content matches
+    // where the client's infinite scroll begins, regardless of any ?page=
+    // in a directly-navigated URL.
     if is_fragment_request(&headers) {
+        let posts = state
+            .blog_repo
+            .list_published(params.page, params.size, params.tag.as_deref())
+            .unwrap_or_default();
         return render(&BlogItemsFragment { posts });
     }
 
+    let posts = state
+        .blog_repo
+        .list_published(1, params.size, params.tag.as_deref())
+        .unwrap_or_default();
     let tags = state.blog_repo.tags();
     render(&ListPostTemplate { posts, tags })
 }
@@ -145,15 +152,22 @@ pub async fn handle_list_projects(
     headers: HeaderMap,
     Query(params): Query<Pagination>,
 ) -> Html<String> {
-    let projects = state
-        .project_repo
-        .list_published(params.page, params.size, params.tag.as_deref())
-        .unwrap_or_default();
-
+    // AJAX requests get the requested page as a fragment. A full-page
+    // request always renders page 1 so the server-rendered content matches
+    // where the client's infinite scroll begins, regardless of any ?page=
+    // in a directly-navigated URL.
     if is_fragment_request(&headers) {
+        let projects = state
+            .project_repo
+            .list_published(params.page, params.size, params.tag.as_deref())
+            .unwrap_or_default();
         return render(&ProjectItemsFragment { projects });
     }
 
+    let projects = state
+        .project_repo
+        .list_published(1, params.size, params.tag.as_deref())
+        .unwrap_or_default();
     let tags = state.project_repo.tags();
     render(&ListProjectTemplate { projects, tags })
 }
