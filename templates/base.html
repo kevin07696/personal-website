@@ -84,18 +84,23 @@
         nav {
             padding: 1.25rem 2rem;
             display: flex;
-            align-items: baseline;
+            align-items: center;
             gap: 1.5rem;
             animation: fadeIn 0.5s var(--ease) both;
         }
 
         .nav-name {
-            font-weight: 400;
-            font-size: 1.15rem;
+            display: inline-flex;
+            align-items: center;
             color: var(--heading);
             text-decoration: none;
-            letter-spacing: -0.03em;
             margin-right: auto;
+        }
+
+        .nav-logo {
+            width: 1.75rem;
+            height: 1.75rem;
+            display: block;
         }
 
         .nav-name:hover { opacity: 0.6; }
@@ -382,7 +387,13 @@
 </head>
 <body>
     <nav>
-        <a class="nav-name" href="/">Kevin Lam</a>
+        <a class="nav-name" href="/" aria-label="Kevin Lam — home">
+            <svg class="nav-logo" viewBox="0 0 32 32" aria-hidden="true">
+                <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle"
+                      font-family="'Helvetica Neue', Arial, sans-serif" font-weight="500"
+                      font-size="18" fill="currentColor">KL</text>
+            </svg>
+        </a>
         <div class="nav-links">
             <a href="/blog/list">Blog</a>
             <a href="/projects/list">Projects</a>
