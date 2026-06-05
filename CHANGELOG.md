@@ -8,9 +8,14 @@ All notable changes to this project are documented in this file.
 - AI Task Manager project page with a live, full-viewport embedded demo. The Spring Boot
   app is proxied server-side from its authenticated Cloud Run deployment via a catch-all
   route (`/demos/task-manager/*`) using the GCP metadata identity-token pattern. A new
-  `Demo::layout()` signal renders the iframe full-bleed above the article.
+  `Demo::layout()` signal renders the iframe full-bleed above the project title and meta.
 - Content-parse regression test that loads the real `content/projects` directory, guarding
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
+
+### Changed
+- Replaced the manual `deploy.sh` with the Woodpecker pipeline (`.woodpecker.yml`) as the
+  deploy path. The deploy step now sets `TASK_MANAGER_API_URL` alongside `RAG_API_URL` in a
+  single `--set-env-vars` flag (Cloud Run replaces the full env set per deploy).
 
 ### Security
 - Hardened the task-manager proxy against authenticated SSRF / path traversal: the
