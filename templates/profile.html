@@ -203,20 +203,30 @@
 {% endif %}
 </div>
 <script>
-(function () {
-    function clipLists() {
-        if (window.innerWidth <= 600) return;
-        document.querySelectorAll('.home-fit .home-list').forEach(function (list) {
-            var cap = list.getBoundingClientRect().height;
-            list.querySelectorAll('.list-item').forEach(function (item) {
-                var bottom = item.getBoundingClientRect().bottom - list.getBoundingClientRect().top;
-                item.style.visibility = bottom > cap + 1 ? 'hidden' : '';
-            });
+// Breakpoint must match CSS min-width: 601px
+var HOME_MOBILE_MAX = 600;
+
+function clipLists() {
+    if (window.innerWidth <= HOME_MOBILE_MAX) return;
+    document.querySelectorAll('.home-fit .home-list').forEach(function (list) {
+        var listRect = list.getBoundingClientRect();
+        var cap = listRect.height;
+        var items = list.querySelectorAll('.list-item');
+        // Read all bottoms first, then write visibility — avoids layout thrashing
+        var bottoms = Array.prototype.map.call(items, function (item) {
+            return item.getBoundingClientRect().bottom - listRect.top;
         });
-    }
-    var ro = new ResizeObserver(clipLists);
-    ro.observe(document.documentElement);
-    clipLists();
-}());
+        bottoms.forEach(function (bottom, i) {
+            items[i].style.visibility = bottom >= cap ? 'hidden' : '';
+        });
+    });
+}
+
+var ro = new ResizeObserver(clipLists);
+// Observe only the lists that clipLists acts on, not the whole document
+document.querySelectorAll('.home-fit .home-list').forEach(function (list) {
+    ro.observe(list);
+});
+clipLists();
 </script>
 {% endblock %}
