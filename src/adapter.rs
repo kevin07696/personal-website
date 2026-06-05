@@ -436,6 +436,28 @@ where
 mod tests {
     use super::*;
 
+    // Guards against malformed frontmatter in real content files (e.g. an
+    // unquoted YAML scalar containing a colon), which otherwise only surfaces
+    // at runtime as a parse failure across the whole content directory.
+    #[test]
+    fn real_project_content_parses() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("content/projects");
+        let repo = MarkdownProjectRepository::new(dir);
+        let projects = repo
+            .list_published(1, 1000, None)
+            .expect("all project frontmatter must parse");
+        assert!(
+            projects.iter().any(|p| p.slug == "ai-task-manager"),
+            "ai-task-manager project should be present and published"
+        );
+        // Sanity: the demo wiring field is set.
+        let tm = projects
+            .iter()
+            .find(|p| p.slug == "ai-task-manager")
+            .unwrap();
+        assert_eq!(tm.demo.as_deref(), Some("task-manager"));
+    }
+
     #[test]
     fn dedup_sort_tags_dedups_and_sorts() {
         let input = vec![
