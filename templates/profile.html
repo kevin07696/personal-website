@@ -98,6 +98,60 @@
 
     .section-header a:hover { color: var(--heading); }
 
+    /*
+     * Desktop viewport fit: hero + both lists visible without page scroll.
+     * Applied only above 601px wide and 560px tall so short/narrow viewports
+     * fall back to normal scroll. Scoped entirely to .home-fit so no other
+     * page (blog list, project detail, etc.) is affected.
+     */
+    @media (min-width: 601px) and (min-height: 560px) {
+        /*
+         * Nav height ≈ 4.5rem (1.25rem padding top + 1.75rem logo + 1.25rem padding bottom).
+         * main has 3rem bottom padding. Subtract both from 100vh to get the
+         * usable height for the content wrapper.
+         */
+        .home-fit {
+            display: flex;
+            flex-direction: column;
+            min-height: calc(100vh - 4.5rem - 3rem);
+        }
+
+        /* Hero takes its natural height; do not shrink it. */
+        .home-fit .hero {
+            flex-shrink: 0;
+        }
+
+        /*
+         * Each section grows equally into remaining space and clips overflow
+         * so excess items disappear cleanly with no page scrollbar. The
+         * .section-header stays visible because overflow is on .home-list only.
+         */
+        .home-fit .home-section {
+            flex: 1 1 0;
+            min-height: 0;
+            overflow: hidden;
+            margin-bottom: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Section header (h2 + "View all →") always visible above the list. */
+        .home-fit .home-section .section-header {
+            flex-shrink: 0;
+        }
+
+        /*
+         * The list itself absorbs any remaining space inside the section and
+         * clips at the boundary. overflow: hidden prevents a scrollbar;
+         * items below the clip edge are simply not rendered visually.
+         */
+        .home-fit .home-section .home-list {
+            flex: 1 1 0;
+            min-height: 0;
+            overflow: hidden;
+        }
+    }
+
     @media (max-width: 600px) {
         .hero { flex-direction: column; gap: 1.25rem; }
         .hero-photo { width: 160px; height: 160px; }
@@ -107,6 +161,7 @@
 {% endblock %}
 
 {% block content %}
+<div class="home-fit">
 <div class="hero">
     <img class="hero-photo" src="/static/images/profile/profile.jpg" alt="Kevin Lam" width="220" height="220">
     <div class="hero-text">
@@ -146,4 +201,5 @@
     </ul>
 </section>
 {% endif %}
+</div>
 {% endblock %}
