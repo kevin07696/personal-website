@@ -28,6 +28,6 @@ steps:
           --source .
           --region us-east1
           --allow-unauthenticated
-          --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app,TASK_MANAGER_API_URL=https://task-manager-rjmgncybmq-uc.a.run.app"
+          --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app,TASK_MANAGER_API_URL=https://task-manager-3npnea7ugq-uc.a.run.app"
           --quiet
       - rm -f /tmp/key.json
