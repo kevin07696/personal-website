@@ -11,6 +11,15 @@ use crate::handler::AppState;
 
 pub mod rag_chat;
 
+/// How a demo occupies its project page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DemoLayout {
+    /// Renders inline inside the 920px reading column (e.g. rag-chat).
+    Inline,
+    /// Breaks out full-bleed and fills the fold; article flows below.
+    FullViewport,
+}
+
 /// A demo component that renders inside the project page and registers
 /// its own API routes.
 ///
@@ -29,6 +38,11 @@ pub trait Demo: Send + Sync {
 
     /// HTML fragment shown in place of `render()` while in maintenance.
     fn maintenance_html(&self) -> &'static str;
+
+    /// How this demo lays out on its project page. Defaults to inline.
+    fn layout(&self) -> DemoLayout {
+        DemoLayout::Inline
+    }
 }
 
 pub struct DemoRegistry {
@@ -107,6 +121,29 @@ mod tests {
         assert_eq!(body["status"], 503);
         assert_eq!(body["title"], "Demo unavailable");
         assert!(body["detail"].as_str().unwrap().contains("maintenance"));
+    }
+
+    #[test]
+    fn demo_layout_defaults_to_inline() {
+        struct Plain;
+        impl Demo for Plain {
+            fn slug(&self) -> &'static str {
+                "plain"
+            }
+            fn render(&self) -> &'static str {
+                ""
+            }
+            fn maintenance_html(&self) -> &'static str {
+                ""
+            }
+            fn is_in_maintenance(&self) -> bool {
+                false
+            }
+            fn routes(&self) -> Router<Arc<AppState>> {
+                Router::new()
+            }
+        }
+        assert_eq!(Plain.layout(), DemoLayout::Inline);
     }
 
     #[test]
