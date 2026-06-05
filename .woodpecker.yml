@@ -20,6 +20,6 @@ steps:
   - name: deploy
     image: google/cloud-sdk:slim
     commands:
-      - gcloud run deploy portfolio --image *image:latest --region us-east1 --allow-unauthenticated --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app" --quiet
+      - gcloud run deploy portfolio --image *image:latest --region us-east1 --allow-unauthenticated --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app,TASK_MANAGER_API_URL=__FILL_ME__" --quiet
     volumes:
       - $HOME/.config/gcloud:/root/.config/gcloud:ro
