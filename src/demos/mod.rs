@@ -10,6 +10,16 @@ use axum::response::{IntoResponse, Response};
 use crate::handler::AppState;
 
 pub mod rag_chat;
+pub mod task_manager;
+
+/// How a demo occupies its project page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DemoLayout {
+    /// Renders inline inside the 920px reading column (e.g. rag-chat).
+    Inline,
+    /// Breaks out full-bleed and fills the fold; article flows below.
+    FullViewport,
+}
 
 /// A demo component that renders inside the project page and registers
 /// its own API routes.
@@ -29,6 +39,11 @@ pub trait Demo: Send + Sync {
 
     /// HTML fragment shown in place of `render()` while in maintenance.
     fn maintenance_html(&self) -> &'static str;
+
+    /// How this demo lays out on its project page. Defaults to inline.
+    fn layout(&self) -> DemoLayout {
+        DemoLayout::Inline
+    }
 }
 
 pub struct DemoRegistry {
@@ -42,6 +57,8 @@ impl DemoRegistry {
         let mut demos: HashMap<&'static str, Arc<dyn Demo>> = HashMap::new();
         let rag = Arc::new(rag_chat::RagChat);
         demos.insert(rag.slug(), rag);
+        let task_manager = Arc::new(task_manager::TaskManager);
+        demos.insert(task_manager.slug(), task_manager);
         Self { demos }
     }
 
@@ -53,6 +70,11 @@ impl DemoRegistry {
                 d.render()
             }
         })
+    }
+
+    /// Layout for a demo by slug, if registered.
+    pub fn layout_of(&self, slug: &str) -> Option<DemoLayout> {
+        self.demos.get(slug).map(|d| d.layout())
     }
 
     pub fn merge_routes(&self, mut router: Router<Arc<AppState>>) -> Router<Arc<AppState>> {
@@ -107,6 +129,29 @@ mod tests {
         assert_eq!(body["status"], 503);
         assert_eq!(body["title"], "Demo unavailable");
         assert!(body["detail"].as_str().unwrap().contains("maintenance"));
+    }
+
+    #[test]
+    fn demo_layout_defaults_to_inline() {
+        struct Plain;
+        impl Demo for Plain {
+            fn slug(&self) -> &'static str {
+                "plain"
+            }
+            fn render(&self) -> &'static str {
+                ""
+            }
+            fn maintenance_html(&self) -> &'static str {
+                ""
+            }
+            fn is_in_maintenance(&self) -> bool {
+                false
+            }
+            fn routes(&self) -> Router<Arc<AppState>> {
+                Router::new()
+            }
+        }
+        assert_eq!(Plain.layout(), DemoLayout::Inline);
     }
 
     #[test]

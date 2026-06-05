@@ -49,6 +49,16 @@
         letter-spacing: normal;
         color: var(--heading);
     }
+
+    .demo-fullbleed {
+        position: relative;
+        left: 50%;
+        right: 50%;
+        margin-left: -50vw;
+        margin-right: -50vw;
+        width: 100vw;
+        margin-bottom: 2rem;
+    }
 </style>
 {% endblock %}
 
@@ -67,7 +77,11 @@
 {% block detail_body %}
 {% match demo_html %}
     {% when Some with (html) %}
-        {{ html|safe }}
+        {% if demo_full_viewport %}
+            <div class="demo-fullbleed">{{ html|safe }}</div>
+        {% else %}
+            {{ html|safe }}
+        {% endif %}
     {% when None %}
 {% endmatch %}
 
