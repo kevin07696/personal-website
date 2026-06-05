@@ -62,15 +62,24 @@
 </style>
 {% endblock %}
 
-{% block detail_meta %}
-<p class="project-description">{{ description }}</p>
-{% if !link.is_empty() %}
-    <a class="project-link" href="{{ link }}" target="_blank" rel="noopener">View source &rarr;</a>
-{% endif %}
-{% if !tags.is_empty() %}
-<div class="list-tags" style="margin-top: 0.5rem;">
-    {% for tag in tags %}<span>{{ tag }}</span>{% endfor %}
+{% macro project_meta(title, description, link, tags) %}
+<div class="detail-header">
+    <h1>{{ title }}</h1>
+    <p class="project-description">{{ description }}</p>
+    {% if !link.is_empty() %}
+        <a class="project-link" href="{{ link }}" target="_blank" rel="noopener">View source &rarr;</a>
+    {% endif %}
+    {% if !tags.is_empty() %}
+    <div class="list-tags" style="margin-top: 0.5rem;">
+        {% for tag in tags %}<span>{{ tag }}</span>{% endfor %}
+    </div>
+    {% endif %}
 </div>
+{% endmacro %}
+
+{% block detail_header %}
+{% if !demo_full_viewport %}
+    {{ project_meta(title, description, link, tags) }}
 {% endif %}
 {% endblock %}
 
@@ -84,6 +93,10 @@
         {% endif %}
     {% when None %}
 {% endmatch %}
+
+{% if demo_full_viewport %}
+    {{ project_meta(title, description, link, tags) }}
+{% endif %}
 
 {% if !content.is_empty() %}
     <div class="post-content">

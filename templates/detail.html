@@ -30,10 +30,12 @@
 <a class="back-link" href="{{ back_url }}">&larr; {{ back_label }}</a>
 
 <article>
+    {% block detail_header %}
     <div class="detail-header">
         <h1>{{ title }}</h1>
         {% block detail_meta %}{% endblock %}
     </div>
+    {% endblock %}
 
     {% match image_url %}
         {% when Some with (url) %}
