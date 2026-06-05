@@ -186,6 +186,7 @@ struct ProjectTemplate {
     link: String,
     tags: Vec<String>,
     demo_html: Option<&'static str>,
+    demo_full_viewport: bool,
     related_posts: Vec<PostSummary>,
 }
 
@@ -208,6 +209,13 @@ pub async fn handle_project(
         .as_deref()
         .and_then(|slug| state.demos.render(slug));
 
+    let demo_full_viewport = project
+        .demo
+        .as_deref()
+        .and_then(|slug| state.demos.layout_of(slug))
+        .map(|l| l == crate::demos::DemoLayout::FullViewport)
+        .unwrap_or(false);
+
     render(&ProjectTemplate {
         back_url: "/projects/list".to_string(),
         back_label: "projects".to_string(),
@@ -218,6 +226,7 @@ pub async fn handle_project(
         link: project.link,
         tags: project.tags,
         demo_html,
+        demo_full_viewport,
         related_posts,
     })
 }

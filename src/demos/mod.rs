@@ -72,6 +72,11 @@ impl DemoRegistry {
         })
     }
 
+    /// Layout for a demo by slug, if registered.
+    pub fn layout_of(&self, slug: &str) -> Option<DemoLayout> {
+        self.demos.get(slug).map(|d| d.layout())
+    }
+
     pub fn merge_routes(&self, mut router: Router<Arc<AppState>>) -> Router<Arc<AppState>> {
         for demo in self.demos.values() {
             let d = demo.clone();
