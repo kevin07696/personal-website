@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::extract::Path;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use tokio::sync::RwLock;
 
@@ -138,7 +138,7 @@ fn target_is_valid(base: &str, target: &str) -> bool {
     path_ok && host_ok
 }
 
-async fn proxy(rest: &str) -> Response {
+async fn proxy(method: Method, rest: &str, body: Body, req_headers: &HeaderMap) -> Response {
     // Layer 1: reject dangerous input before building any URL or calling upstream.
     if !is_safe_rest(rest) {
         return bad_request();
@@ -160,7 +160,23 @@ async fn proxy(rest: &str) -> Response {
         return bad_request();
     }
 
-    let mut req = client().get(&target);
+    let body_bytes = match axum::body::to_bytes(body, 10 * 1024 * 1024).await {
+        Ok(b) => b,
+        Err(err) => return upstream_error(&format!("failed to read request body: {err}")),
+    };
+
+    let reqwest_method = reqwest::Method::from_bytes(method.as_str().as_bytes())
+        .unwrap_or(reqwest::Method::GET);
+    let mut req = client().request(reqwest_method, &target).body(body_bytes);
+
+    // Forward Content-Type from the browser so upstream receives the right
+    // MIME type for POST/PUT/PATCH bodies (e.g. application/x-www-form-urlencoded).
+    if let Some(ct) = req_headers.get(axum::http::header::CONTENT_TYPE)
+        && let Ok(value) = reqwest::header::HeaderValue::from_bytes(ct.as_bytes())
+    {
+        req = req.header(reqwest::header::CONTENT_TYPE, value);
+    }
+
     match identity_token(&base).await {
         Ok(Some(t)) => req = req.bearer_auth(t),
         Ok(None) => {}
@@ -205,12 +221,21 @@ async fn proxy(rest: &str) -> Response {
     }
 }
 
-pub async fn handle_view() -> Response {
-    proxy("ui").await
+pub async fn handle_view(
+    method: Method,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
+    proxy(method, "ui", body, &headers).await
 }
 
-pub async fn handle_rest(Path(rest): Path<String>) -> Response {
-    proxy(&rest).await
+pub async fn handle_rest(
+    method: Method,
+    headers: HeaderMap,
+    Path(rest): Path<String>,
+    body: Body,
+) -> Response {
+    proxy(method, &rest, body, &headers).await
 }
 
 #[cfg(test)]
@@ -308,7 +333,7 @@ mod tests {
     async fn proxy_rejects_traversal_without_network_call() {
         // is_safe_rest is the first thing proxy() does, so a "../" segment is
         // rejected with 400 before any token fetch or upstream send.
-        let resp = proxy("../admin").await;
+        let resp = proxy(Method::GET, "../admin", Body::empty(), &HeaderMap::new()).await;
         assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     }
 
@@ -317,7 +342,7 @@ mod tests {
         use axum::Router;
         use axum::body::Body;
         use axum::http::Request;
-        use axum::routing::get;
+        use axum::routing::any;
         use http_body_util::BodyExt;
         use tower::ServiceExt;
 
@@ -325,8 +350,8 @@ mod tests {
         // AppState, so a stateless router exercises the full axum request path,
         // including axum-0.8 percent-decoding of Path<String>.
         let app: Router = Router::new()
-            .route("/demos/task-manager/view", get(handle_view))
-            .route("/demos/task-manager/{*rest}", get(handle_rest));
+            .route("/demos/task-manager/view", any(handle_view))
+            .route("/demos/task-manager/{*rest}", any(handle_rest));
 
         // %2e%2e%2f decodes to "../" before the handler sees it. The decoded
         // rest contains "..", so is_safe_rest rejects it with 400 and no
