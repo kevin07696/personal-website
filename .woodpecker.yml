@@ -1,10 +1,13 @@
-when:
-  - event: push
-    branch: ${CI_REPO_DEFAULT_BRANCH}
-
 steps:
   - name: deploy
     image: google/cloud-sdk:slim
+    # Deploy on a push to the default branch, or when triggered manually
+    # from the Woodpecker UI. The filter lives on the step (not the whole
+    # workflow) so a manual run always has a matching workflow to execute.
+    when:
+      - event: push
+        branch: ${CI_REPO_DEFAULT_BRANCH}
+      - event: manual
     environment:
       GCP_SA_KEY:
         from_secret: gcp_sa_key
