@@ -119,6 +119,25 @@ fn is_safe_rest(rest: &str) -> bool {
     !rest.bytes().any(|b| b < 0x20)
 }
 
+/// Layer-2 (defense in depth) validation of the fully constructed upstream URL.
+/// Confirms the target stays under `CONTEXT_PATH` AND shares the configured
+/// base's origin (scheme + host + port). The origin check ensures that even if
+/// `is_safe_rest` ever regresses, a crafted segment cannot swap the host and
+/// turn the proxy into an SSRF vector. Returns `false` if either URL fails to
+/// parse so the caller rejects the request.
+fn target_is_valid(base: &str, target: &str) -> bool {
+    let (Ok(base_url), Ok(target_url)) = (reqwest::Url::parse(base), reqwest::Url::parse(target))
+    else {
+        return false;
+    };
+    let path_ok = target_url.path() == CONTEXT_PATH
+        || target_url.path().starts_with(&format!("{CONTEXT_PATH}/"));
+    let host_ok = target_url.host_str() == base_url.host_str()
+        && target_url.scheme() == base_url.scheme()
+        && target_url.port_or_known_default() == base_url.port_or_known_default();
+    path_ok && host_ok
+}
+
 async fn proxy(rest: &str) -> Response {
     // Layer 1: reject dangerous input before building any URL or calling upstream.
     if !is_safe_rest(rest) {
@@ -128,18 +147,17 @@ async fn proxy(rest: &str) -> Response {
     let base = base_url();
     let target = format!("{base}{CONTEXT_PATH}/{rest}");
 
-    // Layer 2 (defense in depth): parse the constructed URL and confirm its path
-    // stays under CONTEXT_PATH. Catches any encoding surprise that slipped past
-    // the substring checks above.
-    match reqwest::Url::parse(&target) {
-        Ok(url) => {
-            let ok =
-                url.path() == CONTEXT_PATH || url.path().starts_with(&format!("{CONTEXT_PATH}/"));
-            if !ok {
-                return bad_request();
-            }
-        }
-        Err(_) => return bad_request(),
+    // Layer 2 (defense in depth): a misconfigured base is an operator error,
+    // not attacker input, so surface it as a logged 502 before validating.
+    if reqwest::Url::parse(&base).is_err() {
+        return upstream_error("invalid base url configured");
+    }
+    // Confirm the constructed target stays under CONTEXT_PATH AND shares the
+    // base's origin (scheme + host + port). The origin check turns a path-prefix
+    // regression into a non-event: a crafted segment still cannot redirect the
+    // proxy to a different host (SSRF) or port.
+    if !target_is_valid(&base, &target) {
+        return bad_request();
     }
 
     let mut req = client().get(&target);
@@ -222,5 +240,100 @@ mod tests {
         assert!(is_safe_rest("assets/app.css"));
         assert!(is_safe_rest("tasks/123"));
         assert!(is_safe_rest(""));
+    }
+
+    #[test]
+    fn target_is_valid_accepts_same_origin_paths_under_context() {
+        let base = "http://localhost:8081";
+        // Happy paths used by handle_view / handle_rest.
+        assert!(target_is_valid(
+            base,
+            "http://localhost:8081/demos/task-manager/ui"
+        ));
+        assert!(target_is_valid(
+            base,
+            "http://localhost:8081/demos/task-manager/assets/app.css"
+        ));
+        // Context-path root (empty rest) is allowed.
+        assert!(target_is_valid(
+            base,
+            "http://localhost:8081/demos/task-manager"
+        ));
+    }
+
+    #[test]
+    fn target_is_valid_rejects_host_swap() {
+        let base = "http://localhost:8081";
+        // Same path prefix but a different host must be rejected (SSRF guard).
+        assert!(!target_is_valid(
+            base,
+            "http://evil.example.com/demos/task-manager/ui"
+        ));
+    }
+
+    #[test]
+    fn target_is_valid_rejects_scheme_or_port_swap() {
+        let base = "http://localhost:8081";
+        // Different scheme.
+        assert!(!target_is_valid(
+            base,
+            "https://localhost:8081/demos/task-manager/ui"
+        ));
+        // Different port.
+        assert!(!target_is_valid(
+            base,
+            "http://localhost:9000/demos/task-manager/ui"
+        ));
+    }
+
+    #[test]
+    fn target_is_valid_rejects_path_outside_context() {
+        let base = "http://localhost:8081";
+        assert!(!target_is_valid(base, "http://localhost:8081/admin"));
+        // A sibling path that merely shares a prefix string but is not a child.
+        assert!(!target_is_valid(
+            base,
+            "http://localhost:8081/demos/task-manager-secret"
+        ));
+    }
+
+    #[tokio::test]
+    async fn proxy_rejects_traversal_without_network_call() {
+        // is_safe_rest is the first thing proxy() does, so a "../" segment is
+        // rejected with 400 before any token fetch or upstream send.
+        let resp = proxy("../admin").await;
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn encoded_traversal_is_rejected_end_to_end() {
+        use axum::Router;
+        use axum::body::Body;
+        use axum::http::Request;
+        use axum::routing::get;
+        use http_body_util::BodyExt;
+        use tower::ServiceExt;
+
+        // Mount the real handler the way mod.rs wires it. The handlers take no
+        // AppState, so a stateless router exercises the full axum request path,
+        // including axum-0.8 percent-decoding of Path<String>.
+        let app: Router = Router::new()
+            .route("/demos/task-manager/view", get(handle_view))
+            .route("/demos/task-manager/{*rest}", get(handle_rest));
+
+        // %2e%2e%2f decodes to "../" before the handler sees it. The decoded
+        // rest contains "..", so is_safe_rest rejects it with 400 and no
+        // upstream network call is made.
+        let req = Request::builder()
+            .uri("/demos/task-manager/%2e%2e%2fadmin")
+            .body(Body::empty())
+            .unwrap();
+
+        let resp = app.oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+
+        let body = resp.into_body().collect().await.unwrap().to_bytes();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        assert!(body.contains("Bad request"));
     }
 }
