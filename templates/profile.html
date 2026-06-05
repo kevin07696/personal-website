@@ -202,4 +202,21 @@
 </section>
 {% endif %}
 </div>
+<script>
+(function () {
+    function clipLists() {
+        if (window.innerWidth <= 600) return;
+        document.querySelectorAll('.home-fit .home-list').forEach(function (list) {
+            var cap = list.getBoundingClientRect().height;
+            list.querySelectorAll('.list-item').forEach(function (item) {
+                var bottom = item.getBoundingClientRect().bottom - list.getBoundingClientRect().top;
+                item.style.visibility = bottom > cap + 1 ? 'hidden' : '';
+            });
+        });
+    }
+    var ro = new ResizeObserver(clipLists);
+    ro.observe(document.documentElement);
+    clipLists();
+}());
+</script>
 {% endblock %}
