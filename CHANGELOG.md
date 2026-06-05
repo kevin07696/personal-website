@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+## Unreleased
+
+### Added
+- AI Task Manager project page with a live, full-viewport embedded demo. The Spring Boot
+  app is proxied server-side from its authenticated Cloud Run deployment via a catch-all
+  route (`/demos/task-manager/*`) using the GCP metadata identity-token pattern. A new
+  `Demo::layout()` signal renders the iframe full-bleed above the article.
+- Content-parse regression test that loads the real `content/projects` directory, guarding
+  against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
+
+### Security
+- Hardened the task-manager proxy against authenticated SSRF / path traversal: the
+  untrusted catch-all segment is validated (rejecting `..`, leading/`//` slashes, `?`, `#`,
+  backslashes, NUL, and control bytes) and the constructed upstream URL is re-checked to
+  confirm it stays under the demo's context path with an unchanged host, scheme, and port.
+  Proxy error responses no longer echo upstream error text to the browser (logged
+  server-side instead).
