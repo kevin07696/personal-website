@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use axum::Router;
+use axum::routing::get;
 
 use super::{Demo, DemoLayout};
 use crate::handler::AppState;
@@ -34,6 +35,8 @@ impl Demo for TaskManager {
 
     fn routes(&self) -> Router<Arc<AppState>> {
         Router::new()
+            .route("/demos/task-manager/view", get(handler::handle_view))
+            .route("/demos/task-manager/{*rest}", get(handler::handle_rest))
     }
 }
 
