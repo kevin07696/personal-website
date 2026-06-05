@@ -1,1 +1,80 @@
-<div class="tm-demo"><!-- iframe shell added in Task 4 --></div>
+<div class="tm-demo" x-data="{ state: 'loading' }" x-cloak>
+    <div class="tm-demo__frame-wrap">
+        <div class="tm-demo__loader" x-show="state === 'loading'" aria-live="polite">
+            <span class="tm-demo__loader-glyph" aria-hidden="true">✢</span>
+            <span>Loading the live app…</span>
+        </div>
+        <div class="tm-demo__down" x-show="state === 'error'">
+            <p>The live demo could not load. It may be waking up — try refreshing.</p>
+        </div>
+        <iframe
+            class="tm-demo__frame"
+            src="/demos/task-manager/view"
+            title="AI Task Manager — live demo"
+            x-show="state !== 'error'"
+            @load="state = 'live'"
+            x-init="setTimeout(() => { if (state === 'loading') state = 'error' }, 20000)"></iframe>
+    </div>
+    <p class="tm-demo__scroll-cue" aria-hidden="true">⌄ scroll for details</p>
+</div>
+
+<style>
+    .tm-demo {
+        position: relative;
+    }
+    .tm-demo__frame-wrap {
+        position: relative;
+        width: 100%;
+        height: calc(100vh - 5rem); /* approx nav height; verified in Task 5 */
+        background: var(--bg-hover);
+    }
+    .tm-demo__frame {
+        width: 100%;
+        height: 100%;
+        border: none;
+        display: block;
+    }
+    .tm-demo__loader,
+    .tm-demo__down {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        color: var(--text-mid);
+        font-family: var(--sans);
+        font-size: 0.95rem;
+        text-align: center;
+        padding: 1rem;
+    }
+    .tm-demo__loader-glyph {
+        display: inline-block;
+        animation: tmDemoSpin 1.6s linear infinite;
+    }
+    @keyframes tmDemoSpin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .tm-demo__loader-glyph { animation: none; }
+    }
+    .tm-demo__scroll-cue {
+        text-align: center;
+        padding: 0.75rem 0;
+        color: var(--text-light);
+        font-size: 0.85rem;
+        font-family: var(--sans);
+    }
+    .tm-demo--maintenance {
+        padding: 3rem 1rem;
+        text-align: center;
+        color: var(--text-light);
+        font-family: var(--sans);
+    }
+    @media (max-width: 600px) {
+        .tm-demo__frame-wrap {
+            height: 75vh;
+        }
+    }
+</style>
