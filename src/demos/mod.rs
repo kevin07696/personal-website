@@ -10,6 +10,7 @@ use axum::response::{IntoResponse, Response};
 use crate::handler::AppState;
 
 pub mod rag_chat;
+pub mod task_manager;
 
 /// How a demo occupies its project page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +57,8 @@ impl DemoRegistry {
         let mut demos: HashMap<&'static str, Arc<dyn Demo>> = HashMap::new();
         let rag = Arc::new(rag_chat::RagChat);
         demos.insert(rag.slug(), rag);
+        let task_manager = Arc::new(task_manager::TaskManager);
+        demos.insert(task_manager.slug(), task_manager);
         Self { demos }
     }
 
