@@ -79,20 +79,68 @@ async fn identity_token(audience: &str) -> Result<Option<String>, String> {
 }
 
 fn upstream_error(detail: &str) -> Response {
-    let body = format!(
-        "<!DOCTYPE html><html><body><h1>Backend unavailable</h1><p>{detail}</p></body></html>"
-    );
+    // Log the detail server-side. NEVER echo it into the browser response:
+    // upstream/library error text is attacker-influenceable and would be an
+    // XSS sink if interpolated into HTML.
+    eprintln!("[task-manager proxy] {detail}");
     (
         StatusCode::BAD_GATEWAY,
         [(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")],
-        body,
+        "<!DOCTYPE html><html><body><h1>Backend unavailable</h1><p>The demo backend is temporarily unavailable. Please try again.</p></body></html>",
     )
         .into_response()
 }
 
+fn bad_request() -> Response {
+    (
+        StatusCode::BAD_REQUEST,
+        [(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        "<!DOCTYPE html><html><body><h1>Bad request</h1><p>The requested path is not allowed.</p></body></html>",
+    )
+        .into_response()
+}
+
+/// Validates the untrusted wildcard URL segment before it is spliced into the
+/// upstream target URL. Rejects anything that could escape `CONTEXT_PATH` and
+/// reach other authenticated endpoints (SSRF / path traversal). The empty
+/// string (the context-path root) is allowed.
+fn is_safe_rest(rest: &str) -> bool {
+    if rest.starts_with('/')
+        || rest.contains("..")
+        || rest.contains('\\')
+        || rest.contains('?')
+        || rest.contains('#')
+        || rest.contains('\0')
+        || rest.contains("//")
+    {
+        return false;
+    }
+    // Reject any control characters (bytes below 0x20).
+    !rest.bytes().any(|b| b < 0x20)
+}
+
 async fn proxy(rest: &str) -> Response {
+    // Layer 1: reject dangerous input before building any URL or calling upstream.
+    if !is_safe_rest(rest) {
+        return bad_request();
+    }
+
     let base = base_url();
     let target = format!("{base}{CONTEXT_PATH}/{rest}");
+
+    // Layer 2 (defense in depth): parse the constructed URL and confirm its path
+    // stays under CONTEXT_PATH. Catches any encoding surprise that slipped past
+    // the substring checks above.
+    match reqwest::Url::parse(&target) {
+        Ok(url) => {
+            let ok =
+                url.path() == CONTEXT_PATH || url.path().starts_with(&format!("{CONTEXT_PATH}/"));
+            if !ok {
+                return bad_request();
+            }
+        }
+        Err(_) => return bad_request(),
+    }
 
     let mut req = client().get(&target);
     match identity_token(&base).await {
@@ -155,5 +203,24 @@ mod tests {
     fn base_url_defaults_to_local() {
         let url = task_manager_base_url_or("http://localhost:8081");
         assert!(url.starts_with("http://localhost"));
+    }
+
+    #[test]
+    fn rejects_path_traversal() {
+        assert!(!is_safe_rest("../secrets"));
+        assert!(!is_safe_rest("ui/../../admin"));
+        assert!(!is_safe_rest("/etc/passwd"));
+        assert!(!is_safe_rest("a//b"));
+        assert!(!is_safe_rest("a?x=1"));
+        assert!(!is_safe_rest("a#frag"));
+        assert!(!is_safe_rest("a\\b"));
+    }
+
+    #[test]
+    fn allows_normal_paths() {
+        assert!(is_safe_rest("ui"));
+        assert!(is_safe_rest("assets/app.css"));
+        assert!(is_safe_rest("tasks/123"));
+        assert!(is_safe_rest(""));
     }
 }
