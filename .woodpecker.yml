@@ -1,25 +1,26 @@
-variables:
-  - &image "us-east1-docker.pkg.dev/portfolio-page-491701/cloud-run-source-deploy/portfolio"
+when:
+  - event: push
+    branch: ${CI_REPO_DEFAULT_BRANCH}
 
 steps:
-  - name: build
-    image: docker
-    commands:
-      - docker build -t *image:latest .
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-
-  - name: push
-    image: docker
-    commands:
-      - docker push *image:latest
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - $HOME/.docker/config.json:/root/.docker/config.json:ro
-
   - name: deploy
     image: google/cloud-sdk:slim
+    environment:
+      GCP_SA_KEY:
+        from_secret: gcp_sa_key
     commands:
-      - gcloud run deploy portfolio --image *image:latest --region us-east1 --allow-unauthenticated --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app,TASK_MANAGER_API_URL=https://task-manager-rjmgncybmq-uc.a.run.app" --quiet
-    volumes:
-      - $HOME/.config/gcloud:/root/.config/gcloud:ro
+      # Authenticate as the deployer service account (key from a masked secret).
+      - echo "$GCP_SA_KEY" > /tmp/key.json
+      - gcloud auth activate-service-account --key-file=/tmp/key.json
+      - gcloud config set project portfolio-page-491701
+      # Cloud Build builds the image from the repo Dockerfile (no docker-in-CI),
+      # then deploys a new Cloud Run revision. The portfolio is the public front
+      # door, so it stays --allow-unauthenticated. --set-env-vars carries BOTH
+      # upstream URLs because Cloud Run replaces the full env set per deploy.
+      - gcloud run deploy portfolio
+          --source .
+          --region us-east1
+          --allow-unauthenticated
+          --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app,TASK_MANAGER_API_URL=https://task-manager-rjmgncybmq-uc.a.run.app"
+          --quiet
+      - rm -f /tmp/key.json
