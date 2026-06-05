@@ -183,13 +183,20 @@ async fn proxy(rest: &str) -> Response {
     };
 
     let mut builder = Response::builder().status(status);
-    // Forward ONLY Content-Type. We DELIBERATELY DO NOT forward
-    // X-Frame-Options or Content-Security-Policy: those framing headers would
-    // block the iframe embed of the task-manager demo.
+    // Forward ONLY Content-Type and Location. Location lets the browser follow
+    // upstream 3xx redirects (we use redirect::Policy::none, so redirects arrive
+    // here intact). We DELIBERATELY DO NOT forward X-Frame-Options or
+    // Content-Security-Policy: those framing headers would block the iframe
+    // embed of the task-manager demo.
     if let Some(ct) = headers.get(reqwest::header::CONTENT_TYPE)
         && let Ok(value) = axum::http::HeaderValue::from_bytes(ct.as_bytes())
     {
         builder = builder.header(axum::http::header::CONTENT_TYPE, value);
+    }
+    if let Some(location) = headers.get(reqwest::header::LOCATION)
+        && let Ok(value) = axum::http::HeaderValue::from_bytes(location.as_bytes())
+    {
+        builder = builder.header(axum::http::header::LOCATION, value);
     }
 
     match builder.body(Body::from(bytes)) {
