@@ -1,7 +1,8 @@
 ---
 slug: ai-task-manager
 title: AI Task Manager
-description: A Spring Boot task manager with a task tree, a dependency graph, and two AI features — automatic breakdown of a task into subtasks and a step-by-step guide — behind a swappable LLM port. Two front doors share one core, a server-rendered web UI and a JSON API. The live demo below is the real app, embedded directly from its authenticated Cloud Run deployment.
+description: A task manager using a task tree with ai features like breakdown, which breaks down a task based on its description, and guide, which reads the tree and tells you your next steps.
+This is a project I used to learn harness engineering. Harness engineering is building the software infrastructure, testing loops, and safety guardrails around an AI model to make it a reliable, autonomous agent. 
 link: https://codeberg.org/kevin07696/ai-task-manager
 image_url: null
 tags:
