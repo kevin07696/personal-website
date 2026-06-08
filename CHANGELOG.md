@@ -17,6 +17,12 @@ All notable changes to this project are documented in this file.
   deploy path. The deploy step now sets `TASK_MANAGER_API_URL` alongside `RAG_API_URL` in a
   single `--set-env-vars` flag (Cloud Run replaces the full env set per deploy).
 
+### Fixed
+- Projects list rendered empty because `0003_ai-task-manager.md` had an unquoted YAML
+  `description` split across two lines, which the parser read as a keyless second key. Since
+  `list_published` fails the whole call when any single file fails to deserialize, one bad
+  file hid every project. Quoted the description into a single scalar.
+
 ### Security
 - Hardened the task-manager proxy against authenticated SSRF / path traversal: the
   untrusted catch-all segment is validated (rejecting `..`, leading/`//` slashes, `?`, `#`,
