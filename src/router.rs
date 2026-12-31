@@ -8,8 +8,8 @@ use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeader;
 
 use crate::handler::{
-    AppState, handle_blogpost, handle_list_posts, handle_list_projects, handle_profile,
-    handle_project,
+    AppState, handle_blogpost, handle_list_posts, handle_list_projects, handle_not_found,
+    handle_profile, handle_project,
 };
 
 /// Static files keep the same URL when they change, so cache for a day
@@ -32,6 +32,7 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .clone()
         .merge_routes(app)
         .nest_service("/static", static_files)
+        .fallback(handle_not_found)
         .layer(CompressionLayer::new())
         .with_state(state)
 }
