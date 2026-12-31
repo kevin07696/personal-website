@@ -4,6 +4,7 @@ use axum::Router;
 use axum::http::{HeaderValue, header};
 use axum::routing::get;
 use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeader;
 
@@ -27,12 +28,20 @@ pub fn create_app(state: Arc<AppState>) -> Router {
     let static_files =
         SetResponseHeader::if_not_present(ServeDir::new("static"), header::CACHE_CONTROL, STATIC_CACHE);
 
+    // Video and PDF files are already compressed. Compressing them again wastes
+    // CPU and drops the Accept-Ranges header that players need for seeking.
+    let compression = CompressionLayer::new().compress_when(
+        DefaultPredicate::new()
+            .and(NotForContentType::const_new("video/"))
+            .and(NotForContentType::const_new("application/pdf")),
+    );
+
     state
         .demos
         .clone()
         .merge_routes(app)
         .nest_service("/static", static_files)
         .fallback(handle_not_found)
-        .layer(CompressionLayer::new())
+        .layer(compression)
         .with_state(state)
 }
