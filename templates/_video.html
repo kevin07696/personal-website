@@ -1,0 +1,9 @@
+<figure class="demo-video">
+    <video poster="/static/videos/{{ clip.name }}.jpg" width="{{ clip.width }}" height="{{ clip.height }}"
+           muted loop playsinline controls preload="none" aria-label="{{ clip.caption }}">
+        <source src="/static/videos/{{ clip.name }}.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
+        <source src="/static/videos/{{ clip.name }}.mp4" type="video/mp4">
+    </video>
+    <figcaption>{{ clip.caption }}</figcaption>
+</figure>
+<script defer src="/static/video.js"></script>

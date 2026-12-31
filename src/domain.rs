@@ -34,6 +34,17 @@ impl PublishStatus {
     }
 }
 
+/// A short demo clip. `name` is the file stem in `static/videos/`, written by
+/// `scripts/encode-video.sh`. Width and height reserve space on the page so
+/// nothing jumps when the video loads.
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct Video {
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub caption: String,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Project {
     pub slug: String,
@@ -47,6 +58,8 @@ pub struct Project {
     pub tags: Vec<String>,
     #[serde(default)]
     pub demo: Option<String>,
+    #[serde(default)]
+    pub video: Option<Video>,
     #[serde(flatten)]
     pub status: PublishStatus,
 }

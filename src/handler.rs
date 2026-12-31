@@ -7,7 +7,7 @@ use axum::response::{Html, IntoResponse, Response};
 use serde::Deserialize;
 
 use crate::demos::DemoRegistry;
-use crate::domain::{BlogPost, PostSummary, Project};
+use crate::domain::{BlogPost, PostSummary, Project, Video};
 use crate::port::PublishedReader;
 use crate::service::markdown_to_html;
 
@@ -196,6 +196,7 @@ struct ProjectTemplate {
     tags: Vec<String>,
     demo_html: Option<&'static str>,
     demo_full_viewport: bool,
+    video: Option<Video>,
     related_posts: Vec<PostSummary>,
 }
 
@@ -236,6 +237,7 @@ pub async fn handle_project(
         tags: project.tags,
         demo_html,
         demo_full_viewport,
+        video: project.video,
         related_posts,
     })
     .into_response()

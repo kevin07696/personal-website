@@ -164,7 +164,7 @@ impl ContentWriter for MarkdownProjectRepository {
     fn create(&self, slug: &str) -> Result<(), RepositoryError> {
         create_entry(&self.content_dir, slug, |suffix| {
             format!(
-                "---\nslug: {slug}\ntitle: \"\"\ndescription: \"\"\nlink: \"\"\ntags: []\nimage_url: null\ndemo: null\n{suffix}---\n"
+                "---\nslug: {slug}\ntitle: \"\"\ndescription: \"\"\nlink: \"\"\ntags: []\nimage_url: null\ndemo: null\nvideo: null\n{suffix}---\n"
             )
         })
     }
