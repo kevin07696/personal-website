@@ -65,6 +65,16 @@ created_at: 2026-03-30T00:00:00Z
 Detailed writeup in markdown below the frontmatter.
 ```
 
+### Demo videos
+
+Encode a short clip (needs ffmpeg), then paste the printed `video:` block into the project's front matter:
+
+```bash
+scripts/encode-video.sh ~/Movies/duck.mov microduck-walk
+```
+
+This makes a small AV1 file, an H.264 fallback and a still image in `static/videos/`. Audio is removed. The project page shows the still first and only downloads the video when it scrolls into view. Keep clips short, because the files live in the repo.
+
 ### Publishing
 
 Toggle publish status and update timestamps (`published_at`, `updated_at`):
