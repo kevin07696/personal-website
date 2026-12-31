@@ -115,6 +115,10 @@ async fn forward(req: RequestBuilder) -> Response {
 }
 
 pub async fn handle_prompt(Json(mut body): Json<Value>) -> Response {
+    // Indexing a non-object Value by key panics, so reject it up front.
+    if !body.is_object() {
+        return bad_request("Request body must be a JSON object.");
+    }
     let session_id = body
         .get("session_id")
         .and_then(|v| v.as_str())
@@ -184,6 +188,14 @@ mod tests {
     fn rejects_session_ids_that_could_alter_the_upstream_url() {
         for id in ["", "../../admin", "..", "a/b", "a?all=true", "a#b", "%2e%2e"] {
             assert!(!is_valid_session_id(id), "should reject {id:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn prompt_rejects_non_object_bodies() {
+        for body in [serde_json::json!([]), serde_json::json!("hi")] {
+            let resp = handle_prompt(Json(body)).await;
+            assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
         }
     }
 
