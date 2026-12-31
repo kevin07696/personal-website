@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::routing::get;
+use tower_http::compression::CompressionLayer;
 use tower_http::services::ServeDir;
 
 use crate::handler::{
@@ -22,5 +23,6 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .clone()
         .merge_routes(app)
         .nest_service("/static", ServeDir::new("static"))
+        .layer(CompressionLayer::new())
         .with_state(state)
 }
