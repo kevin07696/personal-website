@@ -116,13 +116,44 @@ templates/
 
 ## Deploy
 
-Local build and deploy to Cloud Run via Woodpecker:
+GitHub Actions (`.github/workflows/deploy.yml`) runs the tests on every pull request. A push to `main` runs the tests, then deploys to Cloud Run. You can also start a deploy from the Actions tab.
+
+### One-time setup
+
+The workflow signs in to Google Cloud with Workload Identity Federation, so no key is stored in GitHub. Run this once, using the service account that already has permission to deploy:
 
 ```bash
-woodpecker-cli exec .woodpecker.yml
+PROJECT=portfolio-page-491701
+REPO=kevin07696/personal-website
+gcloud iam service-accounts list --project "$PROJECT"   # find the deployer
+SA=<deployer>@$PROJECT.iam.gserviceaccount.com
+
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project "$PROJECT"
+
+gcloud iam workload-identity-pools create github \
+  --project "$PROJECT" --location global --display-name "GitHub Actions"
+
+# Only the main branch of this repo can sign in
+gcloud iam workload-identity-pools providers create-oidc personal-website \
+  --project "$PROJECT" --location global --workload-identity-pool github \
+  --issuer-uri "https://token.actions.githubusercontent.com" \
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition "assertion.repository == '$REPO' && assertion.ref == 'refs/heads/main'"
+
+POOL=$(gcloud iam workload-identity-pools describe github \
+  --project "$PROJECT" --location global --format "value(name)")
+
+gcloud iam service-accounts add-iam-policy-binding "$SA" \
+  --project "$PROJECT" --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/$POOL/attribute.repository/$REPO"
+
+echo "GCP_SERVICE_ACCOUNT=$SA"
+echo "GCP_WORKLOAD_IDENTITY_PROVIDER=$POOL/providers/personal-website"
 ```
 
-Or manually:
+Save the two printed values in GitHub under **Settings > Secrets and variables > Actions > Variables**.
+
+### Manual deploy
 
 ```bash
 IMAGE=<region>-docker.pkg.dev/<project-id>/<repo>/portfolio:latest
