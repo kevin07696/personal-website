@@ -1,3 +1,6 @@
 target/
 .git/
 .claude/
+
+# Temporary credentials written by the GitHub deploy workflow
+gha-creds-*.json
