@@ -88,6 +88,8 @@ body {
     transition: background-color .3s, color .3s;
 }
 
+/* Hidden means hidden, whatever display a rule gives the element. */
+[hidden] { display: none !important; }
 a { color: inherit; text-decoration: none; }
 button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
@@ -137,9 +139,10 @@ main:focus { outline: none; }
     transition: background-color .12s;
 }
 .logo:hover { background: #ffffff59; }
-.logo svg { width: 52px; height: 36px; fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; }
-.logo .letters { stroke-width: 2.5; }
-.logo .points { stroke-width: 1.3; fill: var(--tool); }
+.logo svg { width: auto; height: 56px; overflow: visible; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; }
+.logo .k { fill: currentColor; stroke: none; }
+.logo .l { fill: var(--tool); stroke-width: 6.5; }
+.logo .gripper { fill: none; stroke-width: 9.5; }
 
 .tools {
     --edge: color-mix(in srgb, var(--on-tool) 20%, transparent);
@@ -181,7 +184,7 @@ main:focus { outline: none; }
 @media (max-width: 800px) {
     .bar { height: 60px; }
     .logo { padding: 0 10px 0 16px; }
-    .logo svg { width: 46px; height: 32px; }
+    .logo svg { height: 49px; }
     .tools { margin: 7px 16px 7px auto; }
     .grip { display: none; }
     .menu { display: flex; align-items: center; gap: 10px; padding: 0 14px 0 10px; }
@@ -607,7 +610,6 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
 .outline g { pointer-events: none; stroke: #16181c; stroke-width: 2.4; fill: #fff; }
 .outline text { fill: #16181c; stroke: none; font: 600 34px var(--font); text-anchor: middle; }
 .part-name { position: absolute; z-index: 1; padding: 4px 10px; background: #16181c; color: #fff; font-size: 16px; line-height: 1.4; white-space: pre; pointer-events: none; }
-.part-name[hidden] { display: none; }
 
 .parts { align-self: start; max-height: calc(var(--tall) - 32px); margin: 16px 16px 16px 0; overflow-y: auto; border: 1.5px solid var(--line); background: var(--paper); }
 .parts ul { list-style: none; }

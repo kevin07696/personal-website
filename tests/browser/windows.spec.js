@@ -16,6 +16,19 @@ test('photos and videos open in a big view', async ({ page }) => {
     await expect(first).toBeFocused();
 });
 
+test('the big view shows one picture or video at a time', async ({ page }) => {
+    await page.goto('/projects/microduck');
+    const buttons = page.locator('.picture[data-full]'), viewer = page.locator('.viewer');
+    await buttons.first().click();
+    for (let i = 0; i < await buttons.count(); i++) {
+        const isVideo = await buttons.nth(i).getAttribute('data-video') !== null;
+        await expect(viewer.locator('span')).toHaveText(await buttons.nth(i).getAttribute('data-caption'));
+        await expect(viewer.locator('video')).toBeVisible({ visible: isVideo });
+        await expect(viewer.locator('img')).toBeVisible({ visible: !isVideo });
+        await page.keyboard.press('ArrowRight');
+    }
+});
+
 test('the moving ducks move', async ({ page }) => {
     await page.goto('/projects/microduck');
     for (const kind of ['look', 'walk']) {

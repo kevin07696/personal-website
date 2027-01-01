@@ -1,6 +1,6 @@
 ---
 title: The next duck
-date: December 2026
+date: January 2027
 tools: 3D CAD, Orange Pi Zero 3W, Feetech servos
 sketch: next-duck
 model: next-duck

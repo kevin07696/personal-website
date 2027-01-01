@@ -27,6 +27,8 @@ All notable changes to this project are documented in this file.
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
 ### Changed
+- New logo: my initials as a robot arm on a desk. The K lies on its side as the desk, and the L stands
+  on it upside down as the arm, in the season's toolbar color.
 - Dates use jiff instead of chrono, which is no longer maintained.
 - Blog and project lists show everything on one page, so the tag filter and endless scroll are gone.
 - Alpine.js is served from the site and only loads on pages with a demo.
