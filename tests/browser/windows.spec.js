@@ -43,19 +43,96 @@ test.describe('the next duck', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/projects/microduck');
         await page.locator('.open-model').click();
-        await expect(page.locator('.outline')).toHaveCount(7);
+        await expect(page.locator('.outline')).toHaveCount(14);
     });
 
     test('shows every view', async ({ page }) => {
         const model = page.locator('.model');
-        for (const view of ['iso', 'front', 'side', 'back', 'cut', 'apart', 'wire']) {
+        for (const [view, shown] of [['cut', 'cut10'], ['apart', 'apart10'], ['solid', 'solid10'], ['wire', 'wire']]) {
             await model.locator(`.views [data-view="${view}"]`).click();
-            await expect(model).toHaveAttribute('data-view', view);
-            await expect(model.locator(`img[data-view="${view}"]`)).toBeVisible();
+            await expect(model).toHaveAttribute('data-view', shown);
+            await expect(model.locator(`img[data-view="${shown}"]`)).toBeVisible();
             await expect(model.locator('.views [aria-pressed="true"]')).toHaveCount(1);
         }
+        await expect(model.getByRole('button', { name: 'Turn right' })).toBeDisabled();
         const { violations } = await new AxeBuilder({ page }).include('.model').analyze();
         expect(violations).toEqual([]);
+    });
+
+    test('turns in every view, and keeps its angle', async ({ page }) => {
+        const model = page.locator('.model');
+        await page.keyboard.press('ArrowLeft');
+        await expect(model).toHaveAttribute('data-view', 'solid11');
+        for (const view of ['cut', 'apart', 'solid']) {
+            await model.locator(`.views [data-view="${view}"]`).click();
+            await expect(model).toHaveAttribute('data-view', `${view}11`);
+            // All the way around, and back where it was.
+            for (let i = 0; i < 12; i++) {
+                await page.keyboard.press('ArrowLeft');
+                await expect(model).toHaveAttribute('data-view', `${view}${i}`);
+                await expect(model.locator(`img[data-view="${view}${i}"]`)).toBeVisible();
+            }
+        }
+        await model.getByRole('button', { name: 'Turn right' }).click();
+        await expect(model).toHaveAttribute('data-view', 'solid10');
+        await model.getByRole('button', { name: 'Reset' }).click();
+        await expect(model).toHaveAttribute('data-view', 'solid0');
+    });
+
+    test('stops taking apart when something else is pressed', async ({ page }) => {
+        const model = page.locator('.model');
+        await model.getByRole('button', { name: 'Reset' }).click();
+        await model.locator('.views [data-view="apart"]').click();
+        await expect(model).toHaveAttribute('data-view', 'moving');
+        await model.locator('.views [data-view="solid"]').click();
+        await expect(model).toHaveAttribute('data-view', 'solid0');
+        await model.locator('.views [data-view="apart"]').click();
+        await expect(model).toHaveAttribute('data-view', 'moving');
+        await model.locator('.views [data-view="cut"]').click();
+        await expect(model).toHaveAttribute('data-view', 'cut0');
+    });
+
+    test('zooms, drags and resets', async ({ page }) => {
+        const model = page.locator('.model'), stage = model.locator('.stage');
+        const width = () => model.locator('.solid').evaluate((el) => el.offsetWidth), before = await width();
+        await model.getByRole('button', { name: 'Zoom in' }).click();
+        expect(await width()).toBeGreaterThan(before * 1.4);
+        // Scrolling zooms in on the spot under the pointer.
+        const box = await stage.boundingBox(), x = box.x + box.width / 2 + 30, y = box.y + box.height * .7;
+        const spot = () => model.locator('.solid').evaluate((el, [x, y]) => { const b = el.getBoundingClientRect(); return [(x - b.left) / b.width, (y - b.top) / b.height]; }, [x, y]);
+        const was = await spot();
+        await page.mouse.move(x, y);
+        await page.mouse.wheel(0, -100);
+        await page.mouse.wheel(0, -100);
+        await page.mouse.wheel(0, -100);
+        await expect.poll(width).toBeGreaterThan(before * 2.5);
+        const is = await spot();
+        expect(Math.abs(is[0] - was[0]) + Math.abs(is[1] - was[1])).toBeLessThan(.02);
+        // Dragging moves it, and doesn't count as clicking a part.
+        const top = () => stage.evaluate((el) => el.scrollTop), from = await top();
+        await page.mouse.down();
+        await page.mouse.move(x, y + 60, { steps: 4 });
+        await page.mouse.up();
+        expect(Math.abs(from - await top() - 60)).toBeLessThan(2);
+        await expect(model.locator('details[open]')).toHaveCount(0);
+        await page.keyboard.press('0');
+        expect(await width()).toBe(before);
+    });
+
+    test('works from a trackpad, and from the keys after a click on the picture', async ({ page }) => {
+        const model = page.locator('.model'), stage = model.locator('.stage');
+        const width = () => model.locator('.solid').evaluate((el) => el.offsetWidth), before = await width();
+        const box = await stage.boundingBox();
+        await page.mouse.click(box.x + 20, box.y + 20);
+        await page.keyboard.press('ArrowLeft');
+        await expect(model).toHaveAttribute('data-view', 'solid11');
+        // A sideways swipe turns it, without zooming.
+        await page.mouse.wheel(70, 0);
+        await expect(model).toHaveAttribute('data-view', 'solid0');
+        expect(await width()).toBe(before);
+        // A pinch zooms, even over the parts list.
+        await model.locator('.parts').dispatchEvent('wheel', { deltaY: -40, ctrlKey: true, bubbles: true, cancelable: true });
+        expect(await width()).toBeGreaterThan(before * 1.4);
     });
 
     test('names the part you point at, and finds it in the list', async ({ page }) => {

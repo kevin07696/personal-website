@@ -5,7 +5,9 @@ wiring: >-
   The wiring drawing. The battery goes through a plug, a 10 amp fuse and a switch into a
   four-way cable. That cable feeds the head, the left leg, the right leg and a 5 volt
   converter. The converter powers the Orange Pi, which sends data to the servo board. The
-  servo board sends it on to three chains of five servos: head, left leg and right leg.
+  servo board sends it on to three chains of five servos: head, left leg and right leg. The
+  Orange Pi also connects to the motion sensor, the microphone and the amplifier, and the
+  amplifier drives the speaker.
 # Parts are numbered from 1 in this order, and the outlines use those numbers.
 # A group without a name shows its parts straight away.
 groups:
@@ -37,5 +39,8 @@ groups:
       - { name: "Beak, eye and feet", detail: Printed in PLA }
       - { name: Soles and beak pads, detail: Printed in soft TPU }
       - { name: Battery bay and door, detail: Printed in PETG }
-  - parts:
-      - { name: Screws, detail: "M2, self-tapping", count: 120 }
+  - name: Screws
+    parts:
+      - { name: Small screws, detail: "M2, self-tapping", count: 120 }
+      - { name: Thumb screws, detail: "M3 × 8 mm, for the battery cover and door", count: 3 }
+      - { name: Brass inserts, detail: "M3, melted into the plastic for the thumb screws", count: 3 }
