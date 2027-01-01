@@ -16,7 +16,9 @@ All notable changes to this project are documented in this file.
   `static/sketches/<slug>.json`. The line under the name is in `content/headline.txt`.
 - Current events on the homepage: a dated log that shows as many events as fit. On smaller screens
   it slides up from the bottom bar. The events are in `content/events.yaml`.
-- Descriptions and link previews for every page, a sitemap and `robots.txt`.
+- Descriptions for every page, a sitemap and `robots.txt`.
+- Link previews: each page's sketch, or my portrait, in the season's colors. `scripts/previews.mjs`
+  draws them.
 - Page tests: every page loads, and every link and file on it exists.
 - Browser tests (`tests/browser`): the windows, menus and hover effects, and accessibility on every
   page in every season.

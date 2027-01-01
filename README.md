@@ -81,7 +81,12 @@ An update can also open a model to take apart. Put its parts list in `content/mo
 
 ### Link previews
 
-The picture people see when someone shares a page is `static/images/previews/<slug>.png`, 1200 by 630. A project or paper without one uses `home.png`.
+The picture people see when someone shares a page is its sketch, `content/sketches/<slug>.svg`, in the season's colors. Pages without a sketch use my portrait. After adding or changing a sketch, draw the pictures again:
+
+```bash
+(cd tests/browser && npm ci)    # once
+node scripts/previews.mjs
+```
 
 ### Videos
 
