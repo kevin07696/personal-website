@@ -1,4 +1,4 @@
-use chrono::Utc;
+use jiff::Timestamp;
 
 use crate::domain::{BlogPost, HasPublishStatus, PostSummary, Project};
 use crate::port::{ContentWriter, PublishedReader, RepositoryError};
@@ -102,7 +102,7 @@ where
 
     let index = next_index(content_dir)?;
     let path = build_entry_path(content_dir, slug, index);
-    let created_at = Utc::now().to_rfc3339();
+    let created_at = Timestamp::now();
 
     let suffix = format!("created_at: {created_at}\nis_published: false\n");
     let content = build_content(&suffix);
@@ -119,7 +119,7 @@ where
     let (metadata, body) = parse_metadata(&raw, &path)?;
     let mut item: T = deserialize(metadata, &path)?;
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let status = item.status_mut();
     status.is_published = !status.is_published;
     status.updated_at = Some(now);

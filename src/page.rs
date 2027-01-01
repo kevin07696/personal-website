@@ -78,7 +78,7 @@ pub fn all(state: &AppState) -> Vec<(String, Option<String>)> {
 fn changed(entry: &impl HasPublishStatus) -> Option<String> {
     let status = entry.status();
     let day = status.updated_at.unwrap_or_else(|| status.effective_date());
-    Some(day.format("%Y-%m-%d").to_string())
+    Some(day.strftime("%Y-%m-%d").to_string())
 }
 
 /// The sitemap, which tells search engines what pages there are.

@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use chrono::{DateTime, Datelike, Utc};
+use jiff::{Timestamp, tz::TimeZone};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Season {
@@ -30,15 +30,16 @@ impl fmt::Display for Season {
 
 /// The season right now.
 pub fn today() -> Season {
-    at(Utc::now())
+    at(Timestamp::now())
 }
 
 /// The season at a given moment, in the northern hemisphere.
-pub fn at(moment: DateTime<Utc>) -> Season {
-    let now = moment.timestamp() as f64;
+pub fn at(moment: Timestamp) -> Season {
+    let now = moment.as_second() as f64;
+    let year = moment.to_zoned_datetime(TimeZone::UTC).year();
     let passed = TURNS
         .iter()
-        .filter(|turn| now >= turn_time(moment.year(), turn))
+        .filter(|turn| now >= turn_time(year, turn))
         .count();
     // January starts in the winter that began last December.
     [
@@ -89,7 +90,7 @@ const PULLS: [(f64, f64, f64); 24] = [
 ];
 
 /// The exact moment of a turn in a given year, in Unix seconds.
-fn turn_time(year: i32, turn: &[f64; 5]) -> f64 {
+fn turn_time(year: i16, turn: &[f64; 5]) -> f64 {
     let millennia = f64::from(year - 2000) / 1000.0;
     let average = turn.iter().rev().fold(0.0, |sum, c| sum * millennia + c);
 
@@ -114,7 +115,14 @@ const CLOCK_OFFSET: f64 = 69.0;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Duration, TimeZone};
+    use jiff::{ToSpan, civil::date};
+
+    fn utc(y: i16, mo: i8, d: i8, h: i8, mi: i8) -> Timestamp {
+        let moment = date(y, mo, d)
+            .at(h, mi, 0, 0)
+            .to_zoned_datetime(TimeZone::UTC);
+        moment.unwrap().timestamp()
+    }
 
     /// Published times, to the minute.
     #[test]
@@ -129,21 +137,17 @@ mod tests {
             (2026, 9, 23, 0, 5, Season::Summer, Season::Fall),
             (2026, 12, 21, 20, 50, Season::Fall, Season::Winter),
         ] {
-            let turn = Utc.with_ymd_and_hms(y, mo, d, h, mi, 0).unwrap();
-            assert_eq!(
-                at(turn - Duration::minutes(2)),
-                before,
-                "just before {turn}"
-            );
-            assert_eq!(at(turn + Duration::minutes(2)), after, "just after {turn}");
+            let turn = utc(y, mo, d, h, mi);
+            assert_eq!(at(turn - 2.minutes()), before, "just before {turn}");
+            assert_eq!(at(turn + 2.minutes()), after, "just after {turn}");
         }
     }
 
     #[test]
     fn new_year_is_still_winter() {
-        let new_year = Utc.with_ymd_and_hms(2027, 1, 1, 0, 0, 0).unwrap();
+        let new_year = utc(2027, 1, 1, 0, 0);
         assert_eq!(at(new_year), Season::Winter);
-        assert_eq!(at(new_year - Duration::seconds(1)), Season::Winter);
+        assert_eq!(at(new_year - 1.second()), Season::Winter);
     }
 
     /// Every season needs its own colors, or the page would lose its background.
