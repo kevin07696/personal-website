@@ -4,6 +4,10 @@
 
 {% block prompt %}Point at a sketch to build it{% endblock %}
 
+{% block latest %}{% if let Some(latest) = latest %}<button class="latest" type="button" aria-expanded="false" aria-controls="events"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4"/></svg><span>{{ latest }}</span></button>{% endif %}{% endblock %}
+
+{% block beside %}{% if latest.is_some() %}{% include "_events.html" %}{% endif %}{% endblock %}
+
 {% block content %}
 {% include "_intro.html" %}
 

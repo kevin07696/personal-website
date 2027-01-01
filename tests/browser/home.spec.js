@@ -61,6 +61,36 @@ test('About opens with the same header as the homepage', async ({ page }) => {
     expect(await top('.strip')).toBeLessThan(await top('.bio'));
 });
 
+// Fill the log with more than could ever fit, starting with a very long event.
+const fillLog = (page) => page.evaluate(() => {
+    const fit = document.querySelector('.events .fit'), first = fit.firstElementChild;
+    first.querySelector('p span').textContent = 'A very long event that keeps going. '.repeat(20);
+    document.querySelector('.latest span').textContent = 'A very long event that keeps going. '.repeat(20);
+    for (let i = 0; i < 40; i++) fit.append(first.nextElementSibling.cloneNode(true));
+});
+
+test('current events stop above the bottom bar, however many there are', async ({ page }) => {
+    for (const [width, height] of [[1400, 700], [1440, 900], [1920, 1080], [1280, 720], [844, 390], [375, 667]]) {
+        await page.setViewportSize({ width: 1600, height: 1200 });
+        await page.goto('/');
+        await fillLog(page);
+        await page.setViewportSize({ width, height });
+        if (width < 1400) await page.locator('.latest').click();
+        await expect.poll(() => page.evaluate(() => {
+            const box = (query) => document.querySelector(query).getBoundingClientRect();
+            const fit = box('.events .fit'), rows = [...document.querySelectorAll('.events .fit > *')];
+            const shown = rows.filter((row) => row.getBoundingClientRect().left < fit.right - 2);
+            return {
+                sideways: document.documentElement.scrollWidth > innerWidth,
+                underBar: box('.events').bottom > box('.foot').top + 1,
+                cut: shown.some((row) => row.getBoundingClientRect().bottom > fit.bottom + 1),
+                hiddenSkipped: rows.every((row) => row.inert !== shown.includes(row)),
+                any: shown.length > 0,
+            };
+        }), { message: `${width} by ${height}` }).toEqual({ sideways: false, underBar: false, cut: false, hiddenSkipped: true, any: true });
+    }
+});
+
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -74,8 +104,26 @@ test.describe('on a phone', () => {
         await expect(about).toBeHidden();
     });
 
+    test('current events slide up from the bottom bar', async ({ page }) => {
+        await page.goto('/');
+        const log = page.locator('.events'), latest = page.locator('.latest');
+        await expect(log).toBeHidden();
+        await latest.tap();
+        await expect(log).toBeVisible();
+        await expect(latest).toHaveAttribute('aria-expanded', 'true');
+        await page.keyboard.press('Escape');
+        await expect(log).toBeHidden();
+        await latest.tap();
+        await page.locator('h1').tap();
+        await expect(log).toBeHidden();
+    });
+
     test.describe('without JavaScript', () => {
         test.use({ javaScriptEnabled: false });
+        test('current events are at the end of the page', async ({ page }) => {
+            await page.goto('/');
+            await expect(page.locator('.events')).toBeVisible();
+        });
         test('the menu is already open', async ({ page }) => {
             await page.goto('/');
             await expect(page.locator('.links a', { hasText: 'About' })).toBeVisible();

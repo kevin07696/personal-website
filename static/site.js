@@ -49,6 +49,21 @@ menu.addEventListener('click', () => open(menu.getAttribute('aria-expanded') !==
 document.addEventListener('click', (e) => { if (!e.target.closest('.tools') || e.target.closest('.links a')) open(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
 
+// Current events, on the homepage. On smaller screens the bottom bar opens them,
+// and Escape or a click anywhere else closes them.
+const events = document.querySelector('.events');
+if (events) {
+    const latest = document.querySelector('.latest');
+    const slide = (on) => { events.classList.toggle('open', on); latest.setAttribute('aria-expanded', on); };
+    latest.addEventListener('click', () => slide(!events.classList.contains('open')));
+    document.addEventListener('click', (e) => { if (!e.target.closest('.events, .latest')) slide(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') slide(false); });
+    // Events that don't fit are out of sight, so the keyboard and screen readers skip them.
+    const fit = events.querySelector('.fit');
+    const resized = new ResizeObserver(() => { for (const event of fit.children) event.inert = event.offsetLeft > fit.firstElementChild.offsetLeft; });
+    for (const box of [fit, ...fit.children]) resized.observe(box);
+}
+
 // Light and dark follow the device until someone picks one.
 document.querySelector('.theme').addEventListener('click', () => {
     const now = root.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');

@@ -64,9 +64,11 @@
     <main id="main" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
+    {% block beside %}{% endblock %}
 </div>
 
 <footer class="foot">
+    {% block latest %}{% endblock %}
     <span class="prompt">{% block prompt %}{% endblock %}</span>
     <span class="readout">
         <span class="hint" role="status"></span>

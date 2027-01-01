@@ -8,7 +8,7 @@ use axum::response::{Html, IntoResponse, Response};
 
 use crate::demos::DemoRegistry;
 use crate::domain::{BlogPost, PostSummary, Project};
-use crate::library::{self, About, Paper, Reading, Update};
+use crate::library::{self, About, Month, Paper, Reading, Update};
 use crate::page::{self, Page, SITE};
 use crate::port::PublishedReader;
 use crate::service::{markdown_inline, markdown_to_html, split_intro, summary};
@@ -77,6 +77,9 @@ struct HomeTemplate {
     headline: String,
     projects: Vec<ProjectCard>,
     papers: Vec<Paper>,
+    events: Vec<Month>,
+    /// The newest event and its month, for the bottom bar on smaller screens.
+    latest: Option<String>,
 }
 
 /// How many projects and papers the homepage shows before "View all".
@@ -88,6 +91,15 @@ pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
     let mut papers = library::papers().unwrap_or_default();
     papers.truncate(FRONT_PAGE_ITEMS);
 
+    let mut events = library::events().unwrap_or_default();
+    let latest = events.first().and_then(|month| {
+        let event = summary(month.events.first()?);
+        Some(format!("{}  {event}", month.month))
+    });
+    for event in events.iter_mut().flat_map(|month| &mut month.events) {
+        *event = markdown_inline(event);
+    }
+
     let headline = headline();
     render(&HomeTemplate {
         page: Page::new("Kevin Lam", &headline, "/"),
@@ -95,6 +107,8 @@ pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
         headline,
         projects: projects.iter().map(ProjectCard::from).collect(),
         papers,
+        events,
+        latest,
     })
 }
 
