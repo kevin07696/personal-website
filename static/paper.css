@@ -1,0 +1,57 @@
+/* A paper, laid out like an IEEE paper that fits a screen. Loaded on paper pages only. */
+@font-face { font-family: Tinos; src: url('/static/fonts/tinos.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: Tinos; src: url('/static/fonts/tinos-italic.woff2') format('woff2'); font-style: italic; font-display: swap; }
+@font-face { font-family: Tinos; src: url('/static/fonts/tinos-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+.paper-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 21px; margin-bottom: 16px; }
+
+.paper {
+    padding: 55px 42px 60px;
+    border: 1.5px solid var(--ink);
+    background: var(--page);
+    font: 400 17px/1.55 Tinos, 'Times New Roman', Times, serif;
+}
+.paper h1 { max-width: 620px; margin: 0 auto 18px; text-align: center; font-size: 36px; line-height: 1.18; font-weight: 400; text-wrap: balance; }
+.paper h2 { margin: 44px 0 16px; text-align: center; font-size: 21px; font-weight: 400; font-variant-caps: small-caps; letter-spacing: .04em; }
+.paper .authors { margin-bottom: 30px; text-align: center; line-height: 1.45; }
+.paper .abstract { max-width: 660px; margin: 0 auto 8px; }
+.paper .ab { margin-bottom: 10px; font-size: 16px; font-weight: 700; }
+
+/* Text stays in a readable column. Wide figures use the whole sheet. */
+.paper .column > :is(p, .equation), .paper .references > p { max-width: 660px; margin-left: auto; margin-right: auto; }
+.paper .column > p:not(.n, .li) { text-indent: 1.1em; }
+.paper .column > p.n { margin-top: 12px; }
+.paper .column > p.li { margin-top: 9px; margin-bottom: 9px; padding-left: 20px; text-indent: -20px; }
+.paper :is(sub, sup) { font-size: .72em; line-height: 0; }
+
+.paper .equation { display: flex; align-items: center; gap: 8px; margin-top: 20px; margin-bottom: 20px; }
+.paper .equation math { flex: 1; min-width: 0; padding: 3px 0; overflow: auto hidden; font-size: 1.06em; }
+
+.paper figure { max-width: 560px; margin: 30px auto; }
+.paper figure.wide { max-width: none; }
+.paper figcaption { margin-top: 7px; font-size: 15px; line-height: 1.35; }
+.paper .frame { padding: 6px; background: var(--tool); isolation: isolate; }
+.paper .frame img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+/* Photos keep their own colors. Charts are drawn in black on white and take the sheet's. */
+.paper .ph .frame img { mix-blend-mode: normal; }
+
+.paper .tb { max-width: 660px; }
+.paper .tb figcaption { margin: 0 0 7px; text-align: center; }
+.paper .tb figcaption span { display: block; font-variant-caps: small-caps; }
+.paper .scroll { overflow-x: auto; }
+.paper table { width: 100%; border-collapse: collapse; border: solid; border-width: 1.5px 0; font-size: 15px; line-height: 1.3; }
+.paper :is(th, td) { padding: 3px 5px; text-align: center; font-weight: 400; vertical-align: top; }
+.paper :is(tr > :first-child, .tx td, .tx th, .c2 tr > :nth-child(2)) { text-align: left; }
+.paper td b { font-weight: 700; }
+.paper tr.ru > * { border-top: 1px solid; }
+.paper .tb p { margin-top: 5px; font-size: 13px; }
+
+.paper .references p { margin-bottom: 5px; padding-left: 30px; text-indent: -30px; font-size: 15px; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+    .paper { margin: 0 -6px; padding: 30px 17px 36px; font-size: 16px; line-height: 1.4; }
+    .paper h1 { font-size: 27px; }
+    .paper .equation.small math { font-size: .8em; }
+    .paper figure.wide .frame { overflow-x: auto; }
+    .paper figure.wide img { min-width: 620px; }
+}
