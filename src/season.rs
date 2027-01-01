@@ -136,6 +136,10 @@ mod tests {
             (2026, 6, 21, 8, 24, Season::Spring, Season::Summer),
             (2026, 9, 23, 0, 5, Season::Summer, Season::Fall),
             (2026, 12, 21, 20, 50, Season::Fall, Season::Winter),
+            (2027, 3, 20, 20, 25, Season::Winter, Season::Spring),
+            (2027, 6, 21, 14, 11, Season::Spring, Season::Summer),
+            (2027, 9, 23, 6, 2, Season::Summer, Season::Fall),
+            (2027, 12, 22, 2, 42, Season::Fall, Season::Winter),
         ] {
             let turn = utc(y, mo, d, h, mi);
             assert_eq!(at(turn - 2.minutes()), before, "just before {turn}");

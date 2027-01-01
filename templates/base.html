@@ -19,12 +19,10 @@
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <script>
-        // Before the first paint, so the page never flashes: a saved light or dark
-        // choice, and a season picked by hand, which lasts for the visit.
+        // Before the first paint, so the page never flashes: a saved light or dark choice.
         try {
-            const root = document.documentElement, theme = localStorage.getItem('theme'), season = sessionStorage.getItem('season');
-            if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
-            if (season) root.dataset.season = season;
+            const theme = localStorage.getItem('theme');
+            if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
         } catch (e) {}
     </script>
     <link rel="preload" href="/static/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
@@ -74,7 +72,7 @@
     <span class="readout">
         <span class="hint" role="status"></span>
         <span class="position" aria-hidden="true"></span>
-        <button class="season" type="button" data-hint="Season: see the next one"><i aria-hidden="true"><b></b><b></b><b></b></i><span class="hidden">Season: </span><span class="season-name"></span></button>
+        <span class="season" data-hint="Season: the colors follow the sun"><i aria-hidden="true"><b></b><b></b><b></b></i><span class="hidden">Season: </span><span class="season-name">{{ crate::season::today() }}</span></span>
     </span>
 </footer>
 </body>

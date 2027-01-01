@@ -7,7 +7,7 @@ use axum::routing::get;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 use tower_http::services::ServeDir;
-use tower_http::set_header::SetResponseHeader;
+use tower_http::set_header::{SetResponseHeader, SetResponseHeaderLayer};
 
 use crate::handler::{
     AppState, handle_about, handle_blogpost, handle_home, handle_list_papers, handle_list_posts,
@@ -71,6 +71,11 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .nest_service("/static", static_files)
         .fallback(handle_not_found)
         .layer(compression)
+        // Check pages every time, so nobody gets last season's colors.
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-cache"),
+        ))
         .with_state(state)
 }
 
@@ -149,6 +154,19 @@ mod tests {
         for link in found {
             let (status, _) = get_page(&app, &link).await;
             assert_eq!(status, StatusCode::OK, "{link}");
+        }
+    }
+
+    #[tokio::test]
+    async fn browsers_keep_static_files_but_check_pages_again() {
+        let app = create_app(site());
+        for (path, cache) in [
+            ("/", "no-cache"),
+            ("/static/site.css", "public, max-age=86400"),
+        ] {
+            let request = Request::get(path).body(Body::empty()).unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.headers()[header::CACHE_CONTROL], cache, "{path}");
         }
     }
 

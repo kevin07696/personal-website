@@ -217,7 +217,7 @@ main:focus { outline: none; }
 
 /* Without JavaScript the menu button can't open anything, so show the whole toolbar. */
 @media (scripting: none) {
-    .tools :is(.menu, .theme), .foot .season { display: none; }
+    .tools :is(.menu, .theme) { display: none; }
 }
 @media (scripting: none) and (max-width: 800px) {
     .bar { position: static; display: block; height: auto; }
@@ -310,14 +310,12 @@ main {
 .hint:not(:empty) + .position { display: none; }
 
 .season { display: flex; align-items: center; gap: 9px; flex: none; height: 32px; padding: 0 10px; }
-.season:hover { background: #ffffff59; }
-.season:focus-visible { outline-offset: -3px; }
 .season i { display: flex; border: 1.5px solid currentColor; }
 .season b { width: 9px; height: 11px; }
 .season b:nth-child(1) { background: var(--page); }
 .season b:nth-child(2) { background: var(--tool); }
 .season b:nth-child(3) { background: var(--accent); }
-.season-name { min-width: 54px; text-align: left; }
+.season-name { text-transform: capitalize; }
 
 @media (max-width: 760px) {
     .foot { padding: 0 11px 0 21px; }

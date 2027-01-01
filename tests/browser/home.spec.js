@@ -31,16 +31,23 @@ test('the bottom bar says what things do', async ({ page }) => {
     await expect(page.locator('.hint')).toHaveText('Papers: research I have written');
 });
 
-test('a picked theme and season stay on the next page', async ({ page }) => {
+test('a picked theme stays on the next page', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/');
     const root = page.locator('html');
-    const season = await root.getAttribute('data-season');
     await page.locator('.theme').click();
-    await page.locator('.season').click();
     await page.goto('/papers');
     await expect(root).toHaveAttribute('data-theme', 'dark');
-    await expect(root).not.toHaveAttribute('data-season', season);
+});
+
+test('the season is always the real one', async ({ page, request }) => {
+    const season = (await (await request.get('/')).text()).match(/data-season="(\w+)"/)[1];
+    await page.goto('/');
+    // An earlier version of the site remembered a season picked by hand.
+    await page.evaluate(() => sessionStorage.setItem('season', document.documentElement.dataset.season === 'summer' ? 'winter' : 'summer'));
+    await page.goto('/papers');
+    await expect(page.locator('html')).toHaveAttribute('data-season', season);
+    await expect(page.locator('.season-name')).toHaveText(season);
 });
 
 test.describe('on a phone', () => {
