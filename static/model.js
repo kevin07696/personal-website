@@ -13,6 +13,7 @@ for (const model of document.querySelectorAll('.model')) setUp(model, model.clos
 function setUp(model, opener) {
     const all = (query) => [...model.querySelectorAll(query)];
     const canvas = model.querySelector('canvas'), paint = canvas.getContext('2d'), sheet = new Image();
+    const picture = (name) => `${model.dataset.files}/${name}.webp${new URL(model.dataset.zones, location).search}`;
     let frame = 0, run = 0;
 
     // ── Parts ──
@@ -68,7 +69,7 @@ function setUp(model, opener) {
 
     // ── Views ──
     const load = (view) => {
-        for (const img of all('img')) if (!img.src && (!view || img.dataset.view === view)) img.src = `${model.dataset.files}/${img.dataset.view}.webp`;
+        for (const img of all('img')) if (!img.src && (!view || img.dataset.view === view)) img.src = picture(img.dataset.view);
     };
     const show = (view) => {
         model.dataset.view = view;
@@ -118,7 +119,7 @@ function setUp(model, opener) {
             ghost.setAttribute('viewBox', '0 0 900 1640');
             model.querySelector('.solid').append(ghost);
             outline().catch(() => { /* The pictures and the list still work. */ });
-            sheet.src = `${model.dataset.files}/sheet.webp`;
+            sheet.src = picture('sheet');
             setTimeout(load, 400);
         }
         load('side');
