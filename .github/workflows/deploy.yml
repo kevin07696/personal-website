@@ -22,6 +22,12 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable
       # The tests use the videos in the repo folder, so leave MEDIA_URL out.
       - run: env -u MEDIA_URL cargo test --locked
+      - name: Use the site in a browser
+        working-directory: tests/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          env -u MEDIA_URL npm test
       - name: Every video the site uses is in the bucket
         run: scripts/videos.sh check
 

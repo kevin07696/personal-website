@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file.
   `static/sketches/<slug>.json`. The line under the name is in `content/headline.txt`.
 - Descriptions and link previews for every page, a sitemap and `robots.txt`.
 - Page tests: every page loads, and every link and file on it exists.
+- Browser tests (`tests/browser`): the windows, menus and hover effects, and accessibility on every
+  page in every season.
+- Short addresses such as `/projects` and `/blog` lead to the right page.
 - `scripts/videos.sh` shrinks videos, uploads them to the bucket and checks none are missing.
 - Optional `short_title` in frontmatter, for the side list.
 - Site colors that follow the seasons, with a light and a dark version of each. The server
@@ -24,6 +27,7 @@ All notable changes to this project are documented in this file.
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
 ### Changed
+- Dates use jiff instead of chrono, which is no longer maintained.
 - Blog and project lists show everything on one page, so the tag filter and endless scroll are gone.
 - Alpine.js is served from the site and only loads on pages with a demo.
 - Videos come from `MEDIA_URL`, a storage bucket, instead of the repo.

@@ -132,8 +132,18 @@ src/
   side.rs       # The side list
   demos/        # Live demos on project pages
 static/         # Styles, scripts, fonts, images, served at /static/
+tests/browser/  # Browser tests: windows, menus, accessibility
 templates/      # Askama pages. base.html is the frame around all of them
 ```
+
+## Tests
+
+```bash
+cargo test                                   # every page loads, and every link on it works
+cd tests/browser && npm ci && npm test       # clicks through the site in a real browser
+```
+
+The first time, run `npx playwright install chromium` in `tests/browser` too. Both run on every pull request.
 
 ## Deploy
 

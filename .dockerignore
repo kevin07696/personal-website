@@ -4,3 +4,6 @@ target/
 
 # Temporary credentials written by the GitHub deploy workflow
 gha-creds-*.json
+
+# Not needed to run the site
+tests/
