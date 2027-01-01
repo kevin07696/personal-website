@@ -5,6 +5,7 @@ mod domain;
 mod handler;
 mod port;
 mod router;
+mod season;
 mod service;
 
 use std::path::PathBuf;
