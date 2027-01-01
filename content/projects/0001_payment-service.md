@@ -1,6 +1,8 @@
 ---
 slug: payment-service
 title: Payment Microservice
+short_title: Payment Service
+summary: Handles card and bank payments, refunds and saved payment methods.
 description: 'I used this payment microservice to handle credit card and ach error messages from EPX, a payment provider. I also expanded the payment features to include: authenticate, capture, sale, reversal, void, refund, listing orders, and saving payment methods.'
 link: https://codeberg.org/kevin07696/payment-service
 tags: [go, payments, microservice, hexagonal-architecture]

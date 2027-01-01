@@ -1,6 +1,7 @@
 ---
 slug: penetration-testing-my-agent
 title: Penetration Testing My Agent
+short_title: Agent Pen Testing
 image_url: null
 tags:
 - rag

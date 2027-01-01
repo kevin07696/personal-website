@@ -1,6 +1,7 @@
 ---
 slug: preprocessing-rag-pg-vectors
 title: 'Peering Behind the Curtain: Preprocessing RAG using PG Vectors'
+short_title: RAG Preprocessing
 image_url: null
 tags:
 - rag
