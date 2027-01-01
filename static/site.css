@@ -234,13 +234,10 @@ main {
     position: relative;
     min-width: 0;
     /* Centered at 856px wide, but never under the side list. */
-    padding: 40px max(32px, calc(50% - 428px)) 120px max(292px, calc(50% - 428px));
+    padding: 40px max(32px, calc(50% - 428px)) 64px max(292px, calc(50% - 428px));
     background: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
     background-size: 24px 24px;
 }
-
-.axes { position: absolute; left: 32px; bottom: 16px; width: 84px; height: 84px; fill: var(--ink); font: 500 14px var(--font); }
-.axes path:not(.tips) { fill: none; stroke: var(--ink); stroke-width: 1.75; }
 
 /* ── Side list ──────────────────────── */
 .side {
@@ -278,7 +275,7 @@ main {
     main { padding-left: 32px; padding-right: 32px; }
 }
 @media (max-width: 760px) {
-    main { padding: 34px 21px 120px; }
+    main { padding: 34px 21px 56px; }
 }
 
 /* ── Bottom bar ─────────────────────── */
