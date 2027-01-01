@@ -74,6 +74,8 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 html { scroll-padding: 90px 0 50px; }
+/* The page stays put behind an open window. */
+html:has(dialog[open]) { overflow: hidden; }
 
 body {
     display: flex;
