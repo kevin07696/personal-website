@@ -680,6 +680,7 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
 .zone.lit { fill: color-mix(in srgb, var(--accent) 30%, transparent); stroke: #16181c; stroke-width: 5; stroke-linejoin: round; }
 .wiring .zone.lit { stroke-width: 7; }
 .outline g { pointer-events: none; stroke: #16181c; stroke-width: 2.4; fill: #fff; }
+.outline { z-index: 1; }
 .outline text { fill: #16181c; stroke: none; font: 600 34px var(--font); text-anchor: middle; }
 .part-name { position: absolute; z-index: 1; padding: 4px 10px; background: #16181c; color: #fff; font-size: 16px; line-height: 1.4; white-space: pre; pointer-events: none; }
 

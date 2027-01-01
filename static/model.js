@@ -3,8 +3,9 @@
 // and apart. Parts name themselves when you point at them, and every picture
 // zooms in.
 //
-// The page has the parts list. Everything heavy loads when the window opens:
-// the pictures, and a file for each view that outlines every part.
+// The page has the parts list. Nothing else loads until the window opens, and
+// then only what's in use: the angle on screen and the ones beside it, a file
+// that outlines every part, and a sharper picture once you zoom in.
 
 const FRAMES = 36, ACROSS = 6, SECONDS = 1.7;
 const TURNS = 12, MAX_ZOOM = 5;
@@ -19,7 +20,7 @@ function setUp(model, opener) {
     const all = (query) => [...model.querySelectorAll(query)];
     const canvas = model.querySelector('canvas'), paint = canvas.getContext('2d'), sheet = new Image();
     const file = (name) => model.dataset.files.replace('solid.json', name);
-    let frame = 0, run = 0, mode = 'solid', angle = SIDE, zoom = 1;
+    let frame = 0, run = 0, mode = 'solid', angle = SIDE, zoom = 1, sharp = null, settled = 0;
 
     const stage = model.querySelector('.stage');
 
@@ -80,15 +81,33 @@ function setUp(model, opener) {
 
     // ── Views ──
     const image = (name) => model.querySelector(`img[data-view="${name}"]`);
-    const load = (name) => { const img = image(name); if (!img.src) img.src = file(`${name}.webp`); return img.decode().catch(() => { /* Show the description instead. */ }); };
+    const load = (name) => { const img = image(name); if (!img.src) img.src = file(`${name}.avif`); return img.decode().catch(() => { /* Show the description instead. */ }); };
     const show = (name) => {
         model.dataset.view = name;
         for (const el of all('.pane [data-view]')) el.classList.toggle('shown', el.dataset.view === name);
+        sharpen();
     };
     const name = (of = mode, at = angle) => of === 'wire' ? of : of + at;
+    // Load the outlines, and the angles one step to either side.
     function prepare(of) {
-        for (let at = 0; at < (of === 'wire' ? 1 : TURNS); at++) load(name(of, at));
+        if (of !== 'wire') for (const by of [0, 1, TURNS - 1]) load(name(of, (angle + by) % TURNS));
         outline(of).catch(() => { /* The pictures and the list still work. */ });
+    }
+
+    // Zoomed in, swap in a picture three times the size. Only one is kept, and
+    // it waits until you stop turning or zooming.
+    function sharpen() {
+        clearTimeout(settled);
+        if (sharp && sharp.dataset.view !== model.dataset.view) { sharp.remove(); sharp = null; }
+        settled = setTimeout(async () => {
+            const view = model.dataset.view, img = image(view);
+            if (sharp || !img || img.offsetHeight * devicePixelRatio < img.getAttribute('height') * 1.1) return;
+            const big = sharp = img.cloneNode();
+            big.alt = '';
+            big.src = file(`${view}-large.avif`);
+            try { await big.decode(); } catch { if (sharp === big) sharp = null; return; }
+            if (sharp === big && model.dataset.view === view) { big.classList.add('shown'); img.after(big); }
+        }, 150);
     }
 
     function draw() {
@@ -112,8 +131,9 @@ function setUp(model, opener) {
     // The steps from one angle to another, the short way around.
     function spin(of, from, to) {
         const far = (to - from + TURNS * 1.5) % TURNS - TURNS / 2, steps = [];
-        for (let i = 1; i <= Math.abs(far); i++) steps.push(see(of, (from + Math.sign(far) * i + TURNS) % TURNS), wait);
-        return steps;
+        for (let i = 1; i <= Math.abs(far); i++) steps.push((from + Math.sign(far) * i + TURNS) % TURNS);
+        for (const at of steps) load(name(of, at));
+        return steps.flatMap((at) => [see(of, at), wait]);
     }
     // Solid and apart are the two ends of the same movement.
     const play = (end) => (current) => new Promise((done) => {
@@ -148,6 +168,7 @@ function setUp(model, opener) {
     function turn(by) {
         if (mode === 'wire') return;
         angle = (angle + by + TURNS) % TURNS;
+        prepare(mode);
         change([see(mode, angle)]);
     }
     const press = () => {
@@ -170,6 +191,7 @@ function setUp(model, opener) {
         stage.scrollLeft += after.left + (x - before.left) / before.width * after.width - x;
         stage.scrollTop += after.top + (y - before.top) / before.height * after.height - y;
         light();
+        sharpen();
     }
     function fit() {
         zoom = 1;
@@ -242,11 +264,11 @@ function setUp(model, opener) {
             ghost.setAttribute('class', 'ghost');
             ghost.setAttribute('viewBox', '0 0 900 1640');
             model.querySelector('.solid').append(ghost);
-            sheet.src = file('sheet.webp');
-            setTimeout(() => { prepare('solid'); prepare('wire'); }, 400);
+            sheet.src = file('sheet.avif');
         }
         mode = 'solid';
         angle = SIDE;
+        setTimeout(() => prepare('solid'), 400);
         run++;
         frame = 0;
         load('side');

@@ -114,7 +114,8 @@ pub const MODEL_VIEWS: [(&str, &str); 3] = [
     ("apart", "apart"),
 ];
 
-/// How many pictures go around a model in each view: `solid0.webp` and so on.
+/// How many pictures go around a model in each view: `solid0.avif`, a
+/// larger `solid0-large.avif` for zooming in, and so on.
 pub const MODEL_TURNS: usize = 12;
 
 /// Something to look at from every side and take apart. Its pictures, and the
@@ -271,12 +272,13 @@ mod tests {
             let path = file.path();
             let model = model(path.file_stem().unwrap().to_str().unwrap()).unwrap();
             let files = format!("static/models/{}", model.slug);
-            for picture in ["side", "sheet", "wire"] {
-                exists(&format!("{files}/{picture}.webp"));
+            for picture in ["side", "side-large", "sheet", "wire", "wire-large"] {
+                exists(&format!("{files}/{picture}.avif"));
             }
             for (view, _) in MODEL_VIEWS {
                 for turn in 0..MODEL_TURNS {
-                    exists(&format!("{files}/{view}{turn}.webp"));
+                    exists(&format!("{files}/{view}{turn}.avif"));
+                    exists(&format!("{files}/{view}{turn}-large.avif"));
                 }
             }
             let parts: usize = model.groups.iter().map(|group| group.parts.len()).sum();

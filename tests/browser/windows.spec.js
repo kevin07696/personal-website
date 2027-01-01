@@ -43,7 +43,7 @@ test.describe('the next duck', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/projects/microduck');
         await page.locator('.open-model').click();
-        await expect(page.locator('.outline')).toHaveCount(14);
+        await expect(page.locator('.outline')).toHaveCount(13);
     });
 
     test('shows every view', async ({ page }) => {
@@ -133,6 +133,25 @@ test.describe('the next duck', () => {
         // A pinch zooms, even over the parts list.
         await model.locator('.parts').dispatchEvent('wheel', { deltaY: -40, ctrlKey: true, bubbles: true, cancelable: true });
         expect(await width()).toBeGreaterThan(before * 1.4);
+    });
+
+    test('gets a sharper picture once you zoom in, and only then', async ({ page }) => {
+        const model = page.locator('.model'), large = [];
+        page.on('request', (request) => { if (request.url().includes('-large')) large.push(request.url().match(/([a-z0-9]+)-large/)[1]); });
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForTimeout(400);
+        expect(large).toEqual([]);
+        for (let i = 0; i < 3; i++) await page.keyboard.press('+');
+        const sharp = model.locator('img.shown[src*="-large"]');
+        await expect(sharp).toHaveAttribute('data-view', 'solid11');
+        expect(await sharp.evaluate((img) => img.naturalHeight)).toBe(4920);
+        // Each angle gets its own, and the parts still answer on top of it.
+        await page.keyboard.press('ArrowLeft');
+        await expect(sharp).toHaveAttribute('data-view', 'solid0');
+        await expect(model.locator('img[src*="-large"]')).toHaveCount(1);
+        const box = await model.locator('.stage').boundingBox();
+        expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y).closest('.outline')), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
+        expect(large).toEqual(['solid11', 'solid0']);
     });
 
     test('names the part you point at, and finds it in the list', async ({ page }) => {
