@@ -4,6 +4,7 @@ mod demos;
 mod domain;
 mod handler;
 mod library;
+mod page;
 mod port;
 mod router;
 mod season;

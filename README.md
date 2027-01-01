@@ -78,9 +78,21 @@ An update can also open a model to take apart. Put its parts list in `content/mo
 - `content/about.md`: the About text, photos and background table
 - `content/headline.txt`: the line under the name on the homepage
 
+### Link previews
+
+The picture people see when someone shares a page is `static/images/previews/<slug>.png`, 1200 by 630. A project or paper without one uses `home.png`.
+
 ### Videos
 
-Videos are too big for Git. Locally they go in `static/videos/`, which Git ignores. On the live site they come from a storage bucket, whose address is in the `MEDIA_URL` environment variable.
+Videos are too big for Git. Locally they go in `static/videos/`, which Git ignores. On the live site they come from a storage bucket, whose address is `MEDIA_URL` in the deploy workflow.
+
+```bash
+scripts/videos.sh add ~/Movies/duck.mov duck-walking   # shrink one for the site
+scripts/videos.sh upload                               # send them all to the bucket
+scripts/videos.sh check                                # is every video the site uses there?
+```
+
+The first upload also makes the bucket. Pull requests run the check, so the site never goes live with a video missing.
 
 ### Publishing
 
@@ -112,6 +124,7 @@ src/
   handler.rs    # HTTP handlers and template structs
   library.rs    # Papers, reading, About and project logs
   main.rs       # CLI and server entrypoint
+  page.rs       # Titles, link previews and the sitemap
   port.rs       # PublishedReader, ContentWriter traits
   router.rs     # Axum routes
   season.rs     # Which season it is, for the colors

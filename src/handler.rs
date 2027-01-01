@@ -3,14 +3,15 @@ use std::sync::Arc;
 
 use askama::Template;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 
 use crate::demos::DemoRegistry;
 use crate::domain::{BlogPost, PostSummary, Project};
 use crate::library::{self, About, Paper, Reading, Update};
+use crate::page::{self, Page, SITE};
 use crate::port::PublishedReader;
-use crate::service::{markdown_inline, markdown_to_html, split_intro};
+use crate::service::{markdown_inline, markdown_to_html, split_intro, summary};
 use crate::side::{Child, Section, SideList};
 
 pub struct AppState {
@@ -32,11 +33,13 @@ fn render<T: Template>(template: &T) -> Html<String> {
 #[derive(Template)]
 #[template(path = "templates/not_found.html")]
 struct NotFoundTemplate {
+    page: Page,
     side: SideList,
 }
 
 pub async fn handle_not_found() -> Response {
     let page = NotFoundTemplate {
+        page: Page::new("Page not found", "This page doesn’t exist.", "/"),
         side: SideList::lost(),
     };
     (StatusCode::NOT_FOUND, render(&page)).into_response()
@@ -69,6 +72,7 @@ impl From<&Project> for ProjectCard {
 #[derive(Template)]
 #[template(path = "templates/home.html")]
 struct HomeTemplate {
+    page: Page,
     side: SideList,
     headline: String,
     projects: Vec<ProjectCard>,
@@ -84,9 +88,11 @@ pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
     let mut papers = library::papers().unwrap_or_default();
     papers.truncate(FRONT_PAGE_ITEMS);
 
+    let headline = fs::read_to_string("content/headline.txt").unwrap_or_default();
     render(&HomeTemplate {
+        page: Page::new("Kevin Lam", headline.trim(), "/"),
         side: SideList::home(project_links(&projects), paper_links(&papers)),
-        headline: fs::read_to_string("content/headline.txt").unwrap_or_default(),
+        headline,
         projects: projects.iter().map(ProjectCard::from).collect(),
         papers,
     })
@@ -97,6 +103,7 @@ pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
 #[derive(Template)]
 #[template(path = "templates/about.html")]
 struct AboutTemplate {
+    page: Page,
     side: SideList,
     about: About,
     body: String,
@@ -108,6 +115,7 @@ pub async fn handle_about() -> Html<String> {
         job.place = markdown_inline(&job.place);
     }
     render(&AboutTemplate {
+        page: Page::new("About", summary(&about.body), "/about"),
         side: SideList::section(Section::About, Vec::new(), None),
         body: markdown_to_html(&about.body),
         about,
@@ -157,6 +165,7 @@ fn post_rows(posts: &[PostSummary], projects: &[Project]) -> Vec<PostRow> {
 #[derive(Template)]
 #[template(path = "templates/blog.html")]
 struct BlogTemplate {
+    page: Page,
     side: SideList,
     posts: Vec<PostRow>,
 }
@@ -165,6 +174,11 @@ pub async fn handle_list_posts(State(state): State<Arc<AppState>>) -> Html<Strin
     let posts = state.blog_repo.list_published().unwrap_or_default();
     let projects = state.project_repo.list_published().unwrap_or_default();
     render(&BlogTemplate {
+        page: Page::new(
+            "Blog",
+            "Notes on what I build and what I learn.",
+            "/blog/list",
+        ),
         side: blog_side(&posts, None),
         posts: post_rows(&posts, &projects),
     })
@@ -173,6 +187,7 @@ pub async fn handle_list_posts(State(state): State<Arc<AppState>>) -> Html<Strin
 #[derive(Template)]
 #[template(path = "templates/post.html")]
 struct PostTemplate {
+    page: Page,
     side: SideList,
     post: BlogPost,
     published: String,
@@ -195,6 +210,7 @@ pub async fn handle_blogpost(
     let (published, updated) = post.status.display_dates();
 
     render(&PostTemplate {
+        page: Page::new(&post.title, summary(&post.content), format!("/blog/{slug}")),
         side: blog_side(&posts, Some(&format!("/blog/{slug}"))),
         body: markdown_to_html(&post.content),
         published,
@@ -225,6 +241,7 @@ fn projects_side(projects: &[Project], current: Option<&str>) -> SideList {
 #[derive(Template)]
 #[template(path = "templates/projects.html")]
 struct ProjectsTemplate {
+    page: Page,
     side: SideList,
     projects: Vec<ProjectCard>,
 }
@@ -232,6 +249,11 @@ struct ProjectsTemplate {
 pub async fn handle_list_projects(State(state): State<Arc<AppState>>) -> Html<String> {
     let projects = state.project_repo.list_published().unwrap_or_default();
     render(&ProjectsTemplate {
+        page: Page::new(
+            "Projects",
+            "Robots and software I have built.",
+            "/projects/list",
+        ),
         side: projects_side(&projects, None),
         projects: projects.iter().map(ProjectCard::from).collect(),
     })
@@ -249,6 +271,7 @@ struct LogEntry {
 #[derive(Template)]
 #[template(path = "templates/project.html")]
 struct ProjectTemplate {
+    page: Page,
     side: SideList,
     card: ProjectCard,
     link: String,
@@ -287,6 +310,12 @@ pub async fn handle_project(
         .collect();
 
     render(&ProjectTemplate {
+        page: Page::new(
+            &project.title,
+            &project.description,
+            format!("/projects/{slug}"),
+        )
+        .with_preview(&slug),
         side: projects_side(&projects, Some(&format!("/projects/{slug}"))),
         card: ProjectCard::from(&project),
         link: project.link,
@@ -319,6 +348,7 @@ fn papers_side(papers: &[Paper], current: Option<&str>) -> SideList {
 #[derive(Template)]
 #[template(path = "templates/papers.html")]
 struct PapersTemplate {
+    page: Page,
     side: SideList,
     papers: Vec<Paper>,
 }
@@ -326,6 +356,7 @@ struct PapersTemplate {
 pub async fn handle_list_papers() -> Html<String> {
     let papers = library::papers().unwrap_or_default();
     render(&PapersTemplate {
+        page: Page::new("Papers", "Research I have written.", "/papers"),
         side: papers_side(&papers, None),
         papers,
     })
@@ -334,6 +365,7 @@ pub async fn handle_list_papers() -> Html<String> {
 #[derive(Template)]
 #[template(path = "templates/paper.html")]
 struct PaperTemplate {
+    page: Page,
     side: SideList,
     paper: Paper,
 }
@@ -344,9 +376,12 @@ pub async fn handle_paper(Path(slug): Path<String>) -> Response {
     let Some(at) = papers.iter().position(|paper| paper.slug == slug) else {
         return handle_not_found().await;
     };
+    let paper = papers.swap_remove(at);
     render(&PaperTemplate {
+        page: Page::new(&paper.title, &paper.summary, format!("/papers/{slug}"))
+            .with_preview(&slug),
         side,
-        paper: papers.swap_remove(at),
+        paper,
     })
     .into_response()
 }
@@ -354,13 +389,26 @@ pub async fn handle_paper(Path(slug): Path<String>) -> Response {
 #[derive(Template)]
 #[template(path = "templates/reading.html")]
 struct ReadingTemplate {
+    page: Page,
     side: SideList,
     papers: Vec<Reading>,
 }
 
 pub async fn handle_reading() -> Html<String> {
     render(&ReadingTemplate {
+        page: Page::new("Reading", "Papers I have been reading.", "/reading"),
         side: SideList::section(Section::Reading, Vec::new(), None),
         papers: library::reading().unwrap_or_default(),
     })
+}
+
+// ── For search engines ─────────────────────────────
+
+pub async fn handle_sitemap(State(state): State<Arc<AppState>>) -> Response {
+    let xml = [(header::CONTENT_TYPE, "application/xml")];
+    (xml, page::sitemap(&state)).into_response()
+}
+
+pub async fn handle_robots() -> String {
+    format!("User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
 }

@@ -14,6 +14,9 @@ All notable changes to this project are documented in this file.
 - New homepage. Project sketches build into 3D parts when you point at them, and the photo turns
   into a drawing. On a computer it all fits in one window. A project gets a sketch from `content/sketches/<slug>.svg` and
   `static/sketches/<slug>.json`. The line under the name is in `content/headline.txt`.
+- Descriptions and link previews for every page, a sitemap and `robots.txt`.
+- Page tests: every page loads, and every link and file on it exists.
+- `scripts/videos.sh` shrinks videos, uploads them to the bucket and checks none are missing.
 - Optional `short_title` in frontmatter, for the side list.
 - Site colors that follow the seasons, with a light and a dark version of each. The server
   works out the season from the real equinoxes and solstices (`src/season.rs`).

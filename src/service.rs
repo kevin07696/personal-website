@@ -1,4 +1,4 @@
-use pulldown_cmark::{Options, Parser, html};
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd, html};
 
 fn markdown_options() -> Options {
     // Enable CommonMark extensions for richer content, but exclude
@@ -41,6 +41,31 @@ pub fn split_intro(markdown: &str) -> (&str, &str) {
     text.split_once("\n\n").unwrap_or((text, ""))
 }
 
+/// The first paragraph as plain text, for search results and link previews.
+/// Long ones stop at the last whole word that fits.
+pub fn summary(markdown: &str) -> String {
+    const LONGEST: usize = 160;
+    let mut text = String::new();
+    let mut in_paragraph = false;
+    for event in Parser::new_ext(markdown, markdown_options()) {
+        match event {
+            Event::Start(Tag::Paragraph) => in_paragraph = true,
+            Event::End(TagEnd::Paragraph) if !text.is_empty() => break,
+            Event::Text(part) | Event::Code(part) if in_paragraph => text.push_str(&part),
+            Event::SoftBreak | Event::HardBreak if in_paragraph => text.push(' '),
+            _ => {}
+        }
+    }
+    if text.chars().count() <= LONGEST {
+        return text;
+    }
+    let cut: String = text.chars().take(LONGEST).collect();
+    let whole_words = cut
+        .rsplit_once(' ')
+        .map_or(cut.as_str(), |(words, _)| words);
+    format!("{}…", whole_words.trim_end_matches([',', '.', ';', ':']))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -60,5 +85,15 @@ mod tests {
             ("One.", "Two.\n\nThree.")
         );
         assert_eq!(split_intro("Only one."), ("Only one.", ""));
+    }
+
+    #[test]
+    fn summary_is_short_plain_text() {
+        assert_eq!(
+            summary("# Title\n\nI *build* [robots](/x).\n\nMore."),
+            "I build robots."
+        );
+        let long = summary(&"word ".repeat(60));
+        assert!(long.ends_with("word…") && long.chars().count() <= 160);
     }
 }

@@ -6,7 +6,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Kevin Lam{% endblock %}</title>
+    <title>{{ page.title }}</title>
+    <meta name="description" content="{{ page.description }}">
+    <link rel="canonical" href="{{ page.url() }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Kevin Lam">
+    <meta property="og:title" content="{{ page.title }}">
+    <meta property="og:description" content="{{ page.description }}">
+    <meta property="og:url" content="{{ page.url() }}">
+    <meta property="og:image" content="{{ page.preview_url() }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
     <script>
         // Before the first paint, so the page never flashes: a saved light or dark
         // choice, and a season picked by hand, which lasts for the visit.
