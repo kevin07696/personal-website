@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use askama::Template;
 use axum::extract::{Path, Query, State};
-use axum::http::HeaderMap;
-use axum::response::Html;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{Html, IntoResponse, Response};
 use serde::Deserialize;
 
 use crate::demos::DemoRegistry;
@@ -52,6 +52,14 @@ fn render<T: Template>(template: &T) -> Html<String> {
             .render()
             .unwrap_or_else(|err| format!("<h1>500 - Template Error</h1><p>{err}</p>")),
     )
+}
+
+#[derive(Template)]
+#[template(path = "templates/not_found.html")]
+struct NotFoundTemplate;
+
+pub async fn handle_not_found() -> Response {
+    (StatusCode::NOT_FOUND, render(&NotFoundTemplate)).into_response()
 }
 
 // ── Blog list ──────────────────────────────────────
@@ -112,10 +120,10 @@ struct BlogPostTemplate {
 pub async fn handle_blogpost(
     State(state): State<Arc<AppState>>,
     Path(slug): Path<String>,
-) -> Html<String> {
+) -> Response {
     let post = match state.blog_repo.get_published(&slug) {
         Ok(post) => post,
-        Err(_) => return Html("<h1>404 - Not Found</h1>".to_string()),
+        Err(_) => return handle_not_found().await,
     };
 
     let (published, updated) = post.status.display_dates();
@@ -130,6 +138,7 @@ pub async fn handle_blogpost(
         published,
         updated,
     })
+    .into_response()
 }
 
 // ── Project list ───────────────────────────────────
@@ -193,10 +202,10 @@ struct ProjectTemplate {
 pub async fn handle_project(
     State(state): State<Arc<AppState>>,
     Path(slug): Path<String>,
-) -> Html<String> {
+) -> Response {
     let project = match state.project_repo.get_published(&slug) {
         Ok(project) => project,
-        Err(_) => return Html("<h1>404 - Not Found</h1>".to_string()),
+        Err(_) => return handle_not_found().await,
     };
 
     let related_posts = state
@@ -229,6 +238,7 @@ pub async fn handle_project(
         demo_full_viewport,
         related_posts,
     })
+    .into_response()
 }
 
 // ── Profile ────────────────────────────────────────

@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file.
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
 ### Changed
+- Deploys now run from GitHub Actions (`.github/workflows/deploy.yml`) after the tests pass, using
+  keyless Google sign-in. This replaces the Woodpecker pipeline.
 - Replaced the manual `deploy.sh` with the Woodpecker pipeline (`.woodpecker.yml`) as the
   deploy path. The deploy step now sets `TASK_MANAGER_API_URL` alongside `RAG_API_URL` in a
   single `--set-env-vars` flag (Cloud Run replaces the full env set per deploy).

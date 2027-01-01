@@ -1,0 +1,51 @@
+name: Test and deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo test --locked
+
+  deploy:
+    needs: test
+    # Pull requests only run the tests. Deploys happen from main.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # One deploy at a time, and never cancel one halfway through.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # lets Google verify this workflow, so no key is stored
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: portfolio-page-491701
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      # Cloud Build builds the image from the Dockerfile, then Cloud Run gets a
+      # new revision. --set-env-vars replaces every variable on the service, so
+      # list both upstream URLs here.
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy portfolio \
+            --source . \
+            --region us-east1 \
+            --allow-unauthenticated \
+            --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app,TASK_MANAGER_API_URL=https://task-manager-3npnea7ugq-uc.a.run.app" \
+            --quiet

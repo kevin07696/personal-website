@@ -115,6 +115,10 @@ async fn forward(req: RequestBuilder) -> Response {
 }
 
 pub async fn handle_prompt(Json(mut body): Json<Value>) -> Response {
+    // Indexing a non-object Value by key panics, so reject it up front.
+    if !body.is_object() {
+        return bad_request("Request body must be a JSON object.");
+    }
     let session_id = body
         .get("session_id")
         .and_then(|v| v.as_str())
@@ -129,7 +133,30 @@ pub async fn handle_prompt(Json(mut body): Json<Value>) -> Response {
     }
 }
 
+/// Session ids are spliced into an authenticated upstream URL, so only accept
+/// characters that cannot change its path or query (no `/`, `.`, `?`, `#`, `%`).
+fn is_valid_session_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn bad_request(detail: &str) -> Response {
+    let body = serde_json::json!({
+        "type": "bad_request",
+        "status": 400,
+        "title": "Bad request",
+        "detail": detail,
+    });
+    (StatusCode::BAD_REQUEST, Json(body)).into_response()
+}
+
 pub async fn handle_session_get(Path(id): Path<String>) -> Response {
+    if !is_valid_session_id(&id) {
+        return bad_request("Invalid session id.");
+    }
     let url = format!("{}/v1/sessions/{}", rag_base_url(), id);
     match authed_request(reqwest::Method::GET, &url, &id).await {
         Ok(req) => forward(req).await,
@@ -138,9 +165,45 @@ pub async fn handle_session_get(Path(id): Path<String>) -> Response {
 }
 
 pub async fn handle_session_delete(Path(id): Path<String>) -> Response {
+    if !is_valid_session_id(&id) {
+        return bad_request("Invalid session id.");
+    }
     let url = format!("{}/v1/sessions/{}", rag_base_url(), id);
     match authed_request(reqwest::Method::DELETE, &url, &id).await {
         Ok(req) => forward(req).await,
         Err(e) => e,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_uuid_session_ids() {
+        assert!(is_valid_session_id(&uuid::Uuid::new_v4().to_string()));
+    }
+
+    #[test]
+    fn rejects_session_ids_that_could_alter_the_upstream_url() {
+        for id in ["", "../../admin", "..", "a/b", "a?all=true", "a#b", "%2e%2e"] {
+            assert!(!is_valid_session_id(id), "should reject {id:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn prompt_rejects_non_object_bodies() {
+        for body in [serde_json::json!([]), serde_json::json!("hi")] {
+            let resp = handle_prompt(Json(body)).await;
+            assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        }
+    }
+
+    #[tokio::test]
+    async fn session_handlers_reject_traversal() {
+        let get = handle_session_get(Path("../../admin".to_string())).await;
+        assert_eq!(get.status(), StatusCode::BAD_REQUEST);
+        let delete = handle_session_delete(Path("../../admin".to_string())).await;
+        assert_eq!(delete.status(), StatusCode::BAD_REQUEST);
     }
 }
