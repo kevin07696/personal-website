@@ -1,0 +1,39 @@
+{% extends "templates/base.html" %}
+
+{% block head %}<script type="module" src="{{ crate::assets::url("sketch.js") }}"></script>{% endblock %}
+
+{% block prompt %}Point at a sketch to build it{% endblock %}
+
+{% block content %}
+<header class="intro">
+    <div class="portrait">
+        <img src="/static/images/profile/profile.jpg" width="660" height="660" alt="Kevin Lam in glasses, a navy suit and a burgundy paisley tie">
+        <span class="drawing" aria-hidden="true">{% include "templates/_portrait.svg" %}</span>
+    </div>
+    <div>
+        <h1>Kevin Lam</h1>
+        <p>{{ headline }}</p>
+        <nav aria-label="Links">
+            <a href="https://www.linkedin.com/in/kevinlams/" aria-label="LinkedIn" data-hint="LinkedIn: see my profile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="3"/><path d="M7 10.5V17M7 7v.01M11 17v-6.5M11 13.5a3 3 0 0 1 6 0V17"/></svg></a>
+            <a href="https://codeberg.org/kevin07696" aria-label="Codeberg" data-hint="Codeberg: see my code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7l-5 5 5 5M16.5 7l5 5-5 5M14 4.5l-4 15"/></svg></a>
+            <a href="mailto:kevinlam07696@gmail.com" aria-label="Email" data-hint="Email: write to me"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="M2.5 7l9.5 6.5L21.5 7"/></svg></a>
+        </nav>
+    </div>
+</header>
+
+<section>
+    <div class="section-head"><h2>Projects</h2><a href="/projects/list" data-hint="Projects: see everything I have built">View all</a></div>
+    <div class="cards">
+        {% for project in projects %}
+        {% include "templates/_project_card.html" %}
+        {% endfor %}
+    </div>
+</section>
+
+<section>
+    <div class="section-head"><h2>Blog</h2><a href="/blog/list" data-hint="Blog: read my posts">View all</a></div>
+    {% for post in posts %}
+    <a class="post-row" href="/blog/{{ post.slug }}" data-hint="Read the post"><span>{{ post.title }}</span><time datetime="{{ post.status.effective_date().format("%Y-%m") }}">{{ post.status.month() }}</time></a>
+    {% endfor %}
+</section>
+{% endblock %}

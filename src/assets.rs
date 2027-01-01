@@ -1,17 +1,18 @@
 //! Links to static files that change when the files do.
 
+use std::fmt::Display;
 use std::fs;
 use std::hash::{DefaultHasher, Hasher};
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// A short hash of the stylesheets and scripts in `static/`, worked out once at
+/// A short hash of the styles, scripts and PDFs in `static/`, worked out once at
 /// startup. Browsers cache static files for a day, so without it a visitor could
 /// see a new page with yesterday's styles right after a deploy.
 static VERSION: LazyLock<String> = LazyLock::new(|| version(Path::new("static")));
 
 /// The address of a file in `static/`, e.g. `site.css` is `/static/site.css?v=1a2b3c4d`.
-pub fn url(file: &str) -> String {
+pub fn url(file: impl Display) -> String {
     format!("/static/{file}?v={}", *VERSION)
 }
 
@@ -23,7 +24,7 @@ fn version(dir: &Path) -> String {
         .map(|entry| entry.path())
         .filter(|path| {
             path.extension()
-                .is_some_and(|ext| ext == "css" || ext == "js")
+                .is_some_and(|ext| ext == "css" || ext == "js" || ext == "pdf")
         })
         .collect();
     files.sort();

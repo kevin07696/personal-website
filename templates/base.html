@@ -1,3 +1,6 @@
+{% macro tool(name, href, hint) %}
+<a href="{{ href }}" data-hint="{{ name }}: {{ hint }}"{% if side.is_in(name) %} aria-current="true"{% endif %}><svg viewBox="0 0 28 28" aria-hidden="true">{{ caller() }}</svg>{{ name }}</a>
+{% endmacro -%}
 <!DOCTYPE html>
 <html lang="en" data-season="{{ crate::season::today() }}">
 <head>
@@ -5,76 +8,68 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Kevin Lam{% endblock %}</title>
     <script>
-        // Set the saved theme before first paint so the page doesn't flash.
-        try{var s=localStorage.getItem('theme');if(s==='light'||s==='dark')document.documentElement.setAttribute('data-theme',s)}catch(e){}
+        // Before the first paint, so the page never flashes: a saved light or dark
+        // choice, and a season picked by hand, which lasts for the visit.
+        try {
+            const root = document.documentElement, theme = localStorage.getItem('theme'), season = sessionStorage.getItem('season');
+            if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+            if (season) root.dataset.season = season;
+        } catch (e) {}
     </script>
     <link rel="preload" href="/static/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ crate::assets::url("site.css") }}">
+    <script type="module" src="{{ crate::assets::url("site.js") }}"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/intersect@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <link rel="stylesheet" href="{{ crate::assets::url("site.css") }}">
     {% block head %}{% endblock %}
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E text %7B font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 500; fill: %231a1815; %7D @media (prefers-color-scheme: dark) %7B text %7B fill: %23eae5da; %7D %7D%3C/style%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' font-size='18'%3EKL%3C/text%3E%3C/svg%3E">
 </head>
 <body>
-    <nav>
-        <a class="nav-name" href="/" aria-label="Kevin Lam — home">
-            <svg class="nav-logo" viewBox="0 0 32 32" aria-hidden="true">
-                <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle"
-                      font-family="'Helvetica Neue', Arial, sans-serif" font-weight="500"
-                      font-size="18" fill="currentColor">KL</text>
-            </svg>
-        </a>
-        <div class="nav-links">
-            <a href="/blog/list">Blog</a>
-            <a href="/projects/list">Projects</a>
-            <a class="nav-cta" href="https://cal.com/kevin-lam/30min" target="_blank" rel="noopener noreferrer">Schedule</a>
-            <button class="theme-toggle" data-state="auto" onclick="toggleTheme()" aria-label="Theme: auto">
-                <svg class="theme-icon theme-icon--auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9"/>
-                    <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>
-                </svg>
-                <svg class="theme-icon theme-icon--light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4"/>
-                    <line x1="12" y1="2" x2="12" y2="5"/>
-                    <line x1="12" y1="19" x2="12" y2="22"/>
-                    <line x1="2" y1="12" x2="5" y2="12"/>
-                    <line x1="19" y1="12" x2="22" y2="12"/>
-                    <line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/>
-                    <line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/>
-                    <line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/>
-                    <line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/>
-                </svg>
-                <svg class="theme-icon theme-icon--dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="currentColor"/>
-                </svg>
-            </button>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="bar" aria-label="Main">
+    <a class="logo" href="/" aria-label="Kevin Lam, home" data-hint="Home: back to the front page">
+        <svg viewBox="0 0 52 36" aria-hidden="true">
+            <path class="letters" d="M9 6V30M25 6L9 20M15 15L26 30M34 6V30H46"/>
+            <path class="points" d="M7.25 4.25h3.5v3.5h-3.5zM7.25 28.25h3.5v3.5h-3.5zM23.25 4.25h3.5v3.5h-3.5zM24.25 28.25h3.5v3.5h-3.5zM32.25 4.25h3.5v3.5h-3.5zM32.25 28.25h3.5v3.5h-3.5zM44.25 28.25h3.5v3.5h-3.5z"/>
+        </svg>
+    </a>
+    <div class="tools">
+        <span class="grip" aria-hidden="true"></span>
+        <button class="menu" type="button" aria-expanded="false" aria-controls="menu" data-hint="Menu: open the toolbar"><i aria-hidden="true"></i>Menu</button>
+        <div class="links" id="menu">
+            {% call tool("About", "/about", "who I am and how I got here") %}<path class="fill" d="M5 25a9 8 0 0 1 18 0z"/><circle cx="14" cy="9" r="5"/>{% endcall %}
+            {% call tool("Blog", "/blog/list", "read my posts") %}<path class="fill" d="M17 5l6 6L10 24H4v-6z"/><path d="M14 8l6 6M15 24h9"/>{% endcall %}
+            {% call tool("Projects", "/projects/list", "see everything I have built") %}<path class="fill" d="M14 3l10 5.5L14 14 4 8.5z"/><path d="M4 8.5v11L14 25V14M24 8.5v11L14 25"/>{% endcall %}
+            {% call tool("Papers", "/papers", "research I have written") %}<path d="M8 7H5v18h14v-3"/><path class="fill" d="M8 3h15v19H8z"/><path d="M12 7.5h7M11.5 12h3M11.5 15h3M11.5 18h3M17 12h3M17 15h3M17 18h3"/>{% endcall %}
+            {% call tool("Reading", "/reading", "papers I have been reading") %}<path class="fill" d="M14 7C11 5 7 4.5 3 5v17c4-.5 8 0 11 2z"/><path d="M14 7c3-2 7-2.5 11-2v17c-4-.5-8 0-11 2zM14 7v17"/>{% endcall %}
+            {% call tool("Resume", crate::assets::url("resume.pdf"), "open the PDF") %}<path class="fill" d="M17 3H7.5a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V8.5z"/><circle cx="14" cy="11" r="2.3"/><path d="M10 17a4 3.3 0 0 1 8 0M10 21h8"/>{% endcall %}
+            {% call tool("Schedule", "https://cal.com/kevin-lam/30min", "book a 30 minute chat") %}<path d="M4 6h20v18H4z"/><path class="fill" d="M4 6h20v5H4z"/><path d="M9 3v5M19 3v5M14 14.5V18l3 2"/>{% endcall %}
         </div>
+        <button class="theme" type="button" aria-label="Switch between light and dark" data-hint="Theme: switch between light and dark"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path class="fill" d="M14 4a10 10 0 0 1 0 20z"/></svg></button>
+    </div>
+</nav>
+
+<div class="sheet">
+    <nav class="side" aria-label="{% if side.section.is_some() %}Breadcrumb{% else %}Sections{% endif %}">
+        <a href="/" data-hint="Home: back to the front page"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.5l7 3.8v7.4l-7 3.8-7-3.8V5.3zM2 5.3L9 9l7-3.7M9 9v7.5"/></svg>Kevin Lam</a>
+        {% for row in side.rows %}
+        <a class="depth-{{ row.depth }}{% if row.last %} last{% endif %}" href="{{ row.href }}" data-hint="{{ row.hint }}"{% if row.current %} aria-current="page"{% endif %}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="{{ row.icon }}"/></svg>{{ row.name }}</a>
+        {% endfor %}
     </nav>
-    <main>
+    <main id="main" tabindex="-1">
         {% block content %}{% endblock %}
+        <svg class="axes" viewBox="0 0 84 84" aria-hidden="true"><path d="M26 58V20M26 58H64M26 58L10 74"/><path class="tips" d="M26 14l3.5 10h-7zM70 58l-10 3.5v-7zM5 79l4.6-9.5 4.9 4.9z"/><text x="26" y="10" text-anchor="middle">Y</text><text x="74" y="63">X</text><text x="15" y="83">Z</text></svg>
     </main>
-    <script>
-        var LABELS={auto:'Theme: auto',light:'Theme: light',dark:'Theme: dark'};
-        var NEXT={auto:'light',light:'dark',dark:'auto'};
-        function getTheme(){var t=localStorage.getItem('theme');return t in LABELS?t:'auto'}
-        function applyTheme(t){
-            if(t==='auto')document.documentElement.removeAttribute('data-theme');
-            else document.documentElement.setAttribute('data-theme',t);
-            var b=document.querySelector('.theme-toggle');
-            if(b){b.setAttribute('data-state',t);b.setAttribute('aria-label',LABELS[t]);}
-        }
-        function toggleTheme(){
-            var n=NEXT[getTheme()];
-            localStorage.setItem('theme',n);
-            applyTheme(n);
-        }
-        applyTheme(getTheme());
-        var mq=matchMedia('(prefers-color-scheme:dark)');
-        if(mq.addEventListener)mq.addEventListener('change',function(){if(getTheme()==='auto')applyTheme('auto')});
-        document.querySelectorAll('.nav-links a[href]').forEach(function(a){
-            var h=a.getAttribute('href');
-            if(h&&h.charAt(0)==='/'&&location.pathname.startsWith(h))a.classList.add('active');
-        });
-    </script>
+</div>
+
+<footer class="foot">
+    <span class="prompt">{% block prompt %}{% endblock %}</span>
+    <span class="readout">
+        <span class="hint" role="status"></span>
+        <span class="position" aria-hidden="true"></span>
+        <button class="season" type="button" data-hint="Season: see the next one"><i aria-hidden="true"><b></b><b></b><b></b></i><span class="hidden">Season: </span><span class="season-name"></span></button>
+    </span>
+</footer>
 </body>
 </html>

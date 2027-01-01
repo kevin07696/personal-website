@@ -18,6 +18,11 @@ impl PublishStatus {
         self.published_at.unwrap_or(self.created_at)
     }
 
+    /// The month a post came out, e.g. "May 2026", for short lists.
+    pub fn month(&self) -> String {
+        self.effective_date().format("%B %Y").to_string()
+    }
+
     /// Reader-facing dates for a post: the published date (falling back to
     /// the created date for drafts), and an optional "updated" date shown
     /// only when the post was edited on a later calendar day than it was
@@ -49,6 +54,12 @@ pub struct Video {
 pub struct Project {
     pub slug: String,
     pub title: String,
+    /// A shorter name for the side list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_title: Option<String>,
+    /// One line for the project cards. The description is used without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
     pub description: String,
     #[serde(default, skip)]
     pub content: String,
@@ -68,6 +79,9 @@ pub struct Project {
 pub struct BlogPost {
     pub slug: String,
     pub title: String,
+    /// A shorter name for the side list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_title: Option<String>,
     #[serde(default, skip)]
     pub content: String,
     pub image_url: Option<String>,
@@ -80,6 +94,9 @@ pub struct BlogPost {
 pub struct PostSummary {
     pub slug: String,
     pub title: String,
+    /// A shorter name for the side list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_title: Option<String>,
     pub image_url: Option<String>,
     pub tags: Vec<String>,
     #[serde(flatten)]

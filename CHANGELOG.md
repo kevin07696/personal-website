@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- New look on every page: a CAD-style toolbar, a drawing grid, a side list that shows where you
+  are, and a bottom bar with hints and the pointer position.
+- New homepage. Project sketches build into 3D parts when you point at them, and the photo turns
+  into a drawing. A project gets a sketch from `content/sketches/<slug>.svg` and
+  `static/sketches/<slug>.json`. The line under the name is in `content/headline.txt`.
+- Optional `short_title` (for the side list) and `summary` (for project cards) in frontmatter.
 - Site colors that follow the seasons, with a light and a dark version of each. The server
   works out the season from the real equinoxes and solstices (`src/season.rs`).
 - Content-parse regression test that loads the real `content/projects` directory, guarding

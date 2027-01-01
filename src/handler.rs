@@ -1,3 +1,4 @@
+use std::fs;
 use std::sync::Arc;
 
 use askama::Template;
@@ -10,6 +11,7 @@ use crate::demos::DemoRegistry;
 use crate::domain::{BlogPost, PostSummary, Project, Video};
 use crate::port::PublishedReader;
 use crate::service::markdown_to_html;
+use crate::side::{Child, Section, SideList};
 
 /// True when the request is an in-page `fetch()` (tag filter or infinite
 /// scroll) that wants only the list-item fragment, signalled by the
@@ -56,10 +58,49 @@ fn render<T: Template>(template: &T) -> Html<String> {
 
 #[derive(Template)]
 #[template(path = "templates/not_found.html")]
-struct NotFoundTemplate;
+struct NotFoundTemplate {
+    side: SideList,
+}
 
 pub async fn handle_not_found() -> Response {
-    (StatusCode::NOT_FOUND, render(&NotFoundTemplate)).into_response()
+    let page = NotFoundTemplate {
+        side: SideList::home(),
+    };
+    (StatusCode::NOT_FOUND, render(&page)).into_response()
+}
+
+/// The side list for a page in Blog. `current` is the address of the open post.
+fn blog_side(state: &AppState, current: Option<&str>) -> SideList {
+    let posts = state
+        .blog_repo
+        .list_published(1, u16::MAX, None)
+        .unwrap_or_default();
+    let children = posts
+        .into_iter()
+        .map(|post| Child {
+            href: format!("/blog/{}", post.slug),
+            title: post.title,
+            short_title: post.short_title,
+        })
+        .collect();
+    SideList::section(Section::Blog, children, current)
+}
+
+/// The side list for a page in Projects. `current` is the address of the open project.
+fn projects_side(state: &AppState, current: Option<&str>) -> SideList {
+    let projects = state
+        .project_repo
+        .list_published(1, u16::MAX, None)
+        .unwrap_or_default();
+    let children = projects
+        .into_iter()
+        .map(|project| Child {
+            href: format!("/projects/{}", project.slug),
+            title: project.title,
+            short_title: project.short_title,
+        })
+        .collect();
+    SideList::section(Section::Projects, children, current)
 }
 
 // ── Blog list ──────────────────────────────────────
@@ -67,6 +108,7 @@ pub async fn handle_not_found() -> Response {
 #[derive(Template)]
 #[template(path = "templates/blog_list.html")]
 struct ListPostTemplate {
+    side: SideList,
     posts: Vec<PostSummary>,
     tags: Arc<Vec<String>>,
 }
@@ -99,7 +141,11 @@ pub async fn handle_list_posts(
         .list_published(1, params.size, params.tag.as_deref())
         .unwrap_or_default();
     let tags = state.blog_repo.tags();
-    render(&ListPostTemplate { posts, tags })
+    render(&ListPostTemplate {
+        side: blog_side(&state, None),
+        posts,
+        tags,
+    })
 }
 
 // ── Blog detail ────────────────────────────────────
@@ -107,6 +153,7 @@ pub async fn handle_list_posts(
 #[derive(Template)]
 #[template(path = "templates/blog_post.html")]
 struct BlogPostTemplate {
+    side: SideList,
     back_url: String,
     back_label: String,
     title: String,
@@ -129,6 +176,7 @@ pub async fn handle_blogpost(
     let (published, updated) = post.status.display_dates();
 
     render(&BlogPostTemplate {
+        side: blog_side(&state, Some(&format!("/blog/{slug}"))),
         back_url: "/blog/list".to_string(),
         back_label: "posts".to_string(),
         title: post.title,
@@ -146,6 +194,7 @@ pub async fn handle_blogpost(
 #[derive(Template)]
 #[template(path = "templates/project_list.html")]
 struct ListProjectTemplate {
+    side: SideList,
     projects: Vec<Project>,
     tags: Arc<Vec<String>>,
 }
@@ -178,7 +227,11 @@ pub async fn handle_list_projects(
         .list_published(1, params.size, params.tag.as_deref())
         .unwrap_or_default();
     let tags = state.project_repo.tags();
-    render(&ListProjectTemplate { projects, tags })
+    render(&ListProjectTemplate {
+        side: projects_side(&state, None),
+        projects,
+        tags,
+    })
 }
 
 // ── Project detail ─────────────────────────────────
@@ -186,6 +239,7 @@ pub async fn handle_list_projects(
 #[derive(Template)]
 #[template(path = "templates/project.html")]
 struct ProjectTemplate {
+    side: SideList,
     back_url: String,
     back_label: String,
     title: String,
@@ -219,6 +273,7 @@ pub async fn handle_project(
         .and_then(|slug| state.demos.render(slug));
 
     render(&ProjectTemplate {
+        side: projects_side(&state, Some(&format!("/projects/{slug}"))),
         back_url: "/projects/list".to_string(),
         back_label: "projects".to_string(),
         title: project.title,
@@ -236,29 +291,53 @@ pub async fn handle_project(
 
 // ── Profile ────────────────────────────────────────
 
-#[derive(Template)]
-#[template(path = "templates/profile.html")]
-struct ProfileTemplate {
-    recent_posts: Vec<PostSummary>,
-    recent_projects: Vec<Project>,
+/// A project as it appears in a row of sketches.
+pub struct ProjectCard {
+    pub slug: String,
+    pub title: String,
+    pub summary: String,
+    /// The flat drawing shown before anyone points at it, as SVG.
+    pub sketch: Option<String>,
 }
 
-/// How many recent posts and projects the front page teases before the
-/// reader follows "View all" to the full list.
+impl From<Project> for ProjectCard {
+    fn from(project: Project) -> Self {
+        let sketch = fs::read_to_string(format!("content/sketches/{}.svg", project.slug)).ok();
+        Self {
+            sketch,
+            summary: project.summary.unwrap_or(project.description),
+            title: project.title,
+            slug: project.slug,
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "templates/home.html")]
+struct HomeTemplate {
+    side: SideList,
+    headline: String,
+    projects: Vec<ProjectCard>,
+    posts: Vec<PostSummary>,
+}
+
+/// How many projects and posts the homepage shows before "View all".
 const FRONT_PAGE_ITEMS: u16 = 3;
 
-pub async fn handle_profile(State(state): State<Arc<AppState>>) -> Html<String> {
-    let recent_posts = state
-        .blog_repo
-        .list_published(1, FRONT_PAGE_ITEMS, None)
-        .unwrap_or_default();
-    let recent_projects = state
+pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
+    let projects = state
         .project_repo
         .list_published(1, FRONT_PAGE_ITEMS, None)
         .unwrap_or_default();
+    let posts = state
+        .blog_repo
+        .list_published(1, FRONT_PAGE_ITEMS, None)
+        .unwrap_or_default();
 
-    render(&ProfileTemplate {
-        recent_posts,
-        recent_projects,
+    render(&HomeTemplate {
+        side: SideList::home(),
+        headline: fs::read_to_string("content/headline.txt").unwrap_or_default(),
+        projects: projects.into_iter().map(ProjectCard::from).collect(),
+        posts,
     })
 }
