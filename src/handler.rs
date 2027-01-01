@@ -31,7 +31,7 @@ fn render<T: Template>(template: &T) -> Html<String> {
 // ── Not found ──────────────────────────────────────
 
 #[derive(Template)]
-#[template(path = "templates/not_found.html")]
+#[template(path = "not_found.html")]
 struct NotFoundTemplate {
     page: Page,
     side: SideList,
@@ -70,7 +70,7 @@ impl From<&Project> for ProjectCard {
 }
 
 #[derive(Template)]
-#[template(path = "templates/home.html")]
+#[template(path = "home.html")]
 struct HomeTemplate {
     page: Page,
     side: SideList,
@@ -101,7 +101,7 @@ pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
 // ── About ──────────────────────────────────────────
 
 #[derive(Template)]
-#[template(path = "templates/about.html")]
+#[template(path = "about.html")]
 struct AboutTemplate {
     page: Page,
     side: SideList,
@@ -163,7 +163,7 @@ fn post_rows(posts: &[PostSummary], projects: &[Project]) -> Vec<PostRow> {
 }
 
 #[derive(Template)]
-#[template(path = "templates/blog.html")]
+#[template(path = "blog.html")]
 struct BlogTemplate {
     page: Page,
     side: SideList,
@@ -185,7 +185,7 @@ pub async fn handle_list_posts(State(state): State<Arc<AppState>>) -> Html<Strin
 }
 
 #[derive(Template)]
-#[template(path = "templates/post.html")]
+#[template(path = "post.html")]
 struct PostTemplate {
     page: Page,
     side: SideList,
@@ -239,7 +239,7 @@ fn projects_side(projects: &[Project], current: Option<&str>) -> SideList {
 }
 
 #[derive(Template)]
-#[template(path = "templates/projects.html")]
+#[template(path = "projects.html")]
 struct ProjectsTemplate {
     page: Page,
     side: SideList,
@@ -269,7 +269,7 @@ struct LogEntry {
 }
 
 #[derive(Template)]
-#[template(path = "templates/project.html")]
+#[template(path = "project.html")]
 struct ProjectTemplate {
     page: Page,
     side: SideList,
@@ -346,7 +346,7 @@ fn papers_side(papers: &[Paper], current: Option<&str>) -> SideList {
 }
 
 #[derive(Template)]
-#[template(path = "templates/papers.html")]
+#[template(path = "papers.html")]
 struct PapersTemplate {
     page: Page,
     side: SideList,
@@ -363,7 +363,7 @@ pub async fn handle_list_papers() -> Html<String> {
 }
 
 #[derive(Template)]
-#[template(path = "templates/paper.html")]
+#[template(path = "paper.html")]
 struct PaperTemplate {
     page: Page,
     side: SideList,
@@ -387,7 +387,7 @@ pub async fn handle_paper(Path(slug): Path<String>) -> Response {
 }
 
 #[derive(Template)]
-#[template(path = "templates/reading.html")]
+#[template(path = "reading.html")]
 struct ReadingTemplate {
     page: Page,
     side: SideList,

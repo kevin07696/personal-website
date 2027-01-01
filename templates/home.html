@@ -1,4 +1,4 @@
-{% extends "templates/base.html" %}
+{% extends "base.html" %}
 
 {% block head %}<script type="module" src="{{ crate::assets::url("sketch.js") }}"></script>{% endblock %}
 
@@ -8,7 +8,7 @@
 <header class="intro">
     <div class="portrait">
         <img src="/static/images/profile/profile.jpg" width="660" height="660" alt="Kevin Lam in glasses, a navy suit and a burgundy paisley tie">
-        <span class="drawing" aria-hidden="true">{% include "templates/_portrait.svg" %}</span>
+        <span class="drawing" aria-hidden="true">{% include "_portrait.svg" %}</span>
     </div>
     <div>
         <h1>Kevin Lam</h1>
@@ -25,13 +25,13 @@
     <div class="section-head"><h2>Projects</h2><a href="/projects/list" data-hint="Projects: see everything I have built">View all</a></div>
     <div class="cards">
         {% for project in projects %}
-        {% include "templates/_project_card.html" %}
+        {% include "_project_card.html" %}
         {% endfor %}
     </div>
 </section>
 
 <section>
     <div class="section-head"><h2>Papers</h2><a href="/papers" data-hint="Papers: research I have written">View all</a></div>
-    {% include "templates/_paper_rows.html" %}
+    {% include "_paper_rows.html" %}
 </section>
 {% endblock %}

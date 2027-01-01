@@ -1,4 +1,4 @@
-{% extends "templates/base.html" %}
+{% extends "base.html" %}
 
 {% block head %}
     <script type="module" src="{{ crate::assets::url("sketch.js") }}"></script>
@@ -70,12 +70,12 @@
         {% endfor %}
     </ul>
     {% endif %}
-    {% if let Some(model) = &update.model %}{% include "templates/_model.html" %}{% endif %}
+    {% if let Some(model) = &update.model %}{% include "_model.html" %}{% endif %}
 </section>
 {% endfor %}
 
 {% if !posts.is_empty() %}
 <h2 class="heading">Related posts</h2>
-{% include "templates/_post_rows.html" %}
+{% include "_post_rows.html" %}
 {% endif %}
 {% endblock %}

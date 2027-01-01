@@ -3,7 +3,7 @@ FROM rust:latest AS builder
 WORKDIR /app
 
 # Cache dependency build — only rebuilds when Cargo.toml/Cargo.lock change
-COPY Cargo.toml Cargo.lock askama.toml ./
+COPY Cargo.toml Cargo.lock ./
 RUN mkdir src && echo "fn main(){}" > src/main.rs && cargo build --release && rm -rf src
 
 # Build actual source — only this layer rebuilds on code changes
