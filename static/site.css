@@ -217,7 +217,7 @@ main:focus { outline: none; }
 
 /* Without JavaScript the menu button can't open anything, so show the whole toolbar. */
 @media (scripting: none) {
-    .tools :is(.menu, .theme), .foot .season { display: none; }
+    .tools :is(.menu, .theme) { display: none; }
 }
 @media (scripting: none) and (max-width: 800px) {
     .bar { position: static; display: block; height: auto; }
@@ -234,13 +234,10 @@ main {
     position: relative;
     min-width: 0;
     /* Centered at 856px wide, but never under the side list. */
-    padding: 40px max(32px, calc(50% - 428px)) 120px max(292px, calc(50% - 428px));
+    padding: 40px max(32px, calc(50% - 428px)) 64px max(292px, calc(50% - 428px));
     background: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
     background-size: 24px 24px;
 }
-
-.axes { position: absolute; left: 32px; bottom: 16px; width: 84px; height: 84px; fill: var(--ink); font: 500 14px var(--font); }
-.axes path:not(.tips) { fill: none; stroke: var(--ink); stroke-width: 1.75; }
 
 /* ── Side list ──────────────────────── */
 .side {
@@ -278,7 +275,7 @@ main {
     main { padding-left: 32px; padding-right: 32px; }
 }
 @media (max-width: 760px) {
-    main { padding: 34px 21px 120px; }
+    main { padding: 34px 21px 56px; }
 }
 
 /* ── Bottom bar ─────────────────────── */
@@ -309,18 +306,8 @@ main {
 }
 .hint:not(:empty) + .position { display: none; }
 
-.season { display: flex; align-items: center; gap: 9px; flex: none; height: 32px; padding: 0 10px; }
-.season:hover { background: #ffffff59; }
-.season:focus-visible { outline-offset: -3px; }
-.season i { display: flex; border: 1.5px solid currentColor; }
-.season b { width: 9px; height: 11px; }
-.season b:nth-child(1) { background: var(--page); }
-.season b:nth-child(2) { background: var(--tool); }
-.season b:nth-child(3) { background: var(--accent); }
-.season-name { min-width: 54px; text-align: left; }
-
 @media (max-width: 760px) {
-    .foot { padding: 0 11px 0 21px; }
+    .foot { padding: 0 21px; }
     .readout { flex: 1; justify-content: flex-end; }
     .position { display: none; }
     .foot:has(.hint:not(:empty)) .prompt { display: none; }

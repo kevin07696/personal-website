@@ -19,12 +19,10 @@
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <script>
-        // Before the first paint, so the page never flashes: a saved light or dark
-        // choice, and a season picked by hand, which lasts for the visit.
+        // Before the first paint, so the page never flashes: a saved light or dark choice.
         try {
-            const root = document.documentElement, theme = localStorage.getItem('theme'), season = sessionStorage.getItem('season');
-            if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
-            if (season) root.dataset.season = season;
+            const theme = localStorage.getItem('theme');
+            if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
         } catch (e) {}
     </script>
     <link rel="preload" href="/static/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
@@ -65,7 +63,6 @@
     </nav>
     <main id="main" tabindex="-1">
         {% block content %}{% endblock %}
-        <svg class="axes" viewBox="0 0 84 84" aria-hidden="true"><path d="M26 58V20M26 58H64M26 58L10 74"/><path class="tips" d="M26 14l3.5 10h-7zM70 58l-10 3.5v-7zM5 79l4.6-9.5 4.9 4.9z"/><text x="26" y="10" text-anchor="middle">Y</text><text x="74" y="63">X</text><text x="15" y="83">Z</text></svg>
     </main>
 </div>
 
@@ -74,7 +71,6 @@
     <span class="readout">
         <span class="hint" role="status"></span>
         <span class="position" aria-hidden="true"></span>
-        <button class="season" type="button" data-hint="Season: see the next one"><i aria-hidden="true"><b></b><b></b><b></b></i><span class="hidden">Season: </span><span class="season-name"></span></button>
     </span>
 </footer>
 </body>

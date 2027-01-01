@@ -6,8 +6,6 @@ const sheet = document.querySelector('main');
 const menu = document.querySelector('.menu');
 const canHover = matchMedia('(hover: hover)').matches;
 
-const keep = (store, key, value) => { try { store.setItem(key, value); } catch (e) { /* Private windows may refuse. */ } };
-
 // Point at anything, or tab to it, and the bottom bar says what it does.
 const show = (target) => {
     const el = target?.closest?.('[data-hint], a');
@@ -55,18 +53,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false
 document.querySelector('.theme').addEventListener('click', () => {
     const now = root.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     root.dataset.theme = now === 'dark' ? 'light' : 'dark';
-    keep(localStorage, 'theme', root.dataset.theme);
-});
-
-// The server sets the real season. Picking another one lasts for the visit.
-const SEASONS = ['spring', 'summer', 'fall', 'winter'];
-const name = document.querySelector('.season-name');
-const label = () => { name.textContent = root.dataset.season.replace(/^./, (c) => c.toUpperCase()); };
-label();
-document.querySelector('.season').addEventListener('click', () => {
-    root.dataset.season = SEASONS[(SEASONS.indexOf(root.dataset.season) + 1) % SEASONS.length];
-    keep(sessionStorage, 'season', root.dataset.season);
-    label();
+    try { localStorage.setItem('theme', root.dataset.theme); } catch (e) { /* Private windows may refuse. */ }
 });
 
 // Nothing to hover with: tap the name box to turn the photo into a drawing.

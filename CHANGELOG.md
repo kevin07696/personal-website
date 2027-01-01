@@ -22,7 +22,8 @@ All notable changes to this project are documented in this file.
 - `scripts/videos.sh` shrinks videos, uploads them to the bucket and checks none are missing.
 - Optional `short_title` in frontmatter, for the side list.
 - Site colors that follow the seasons, with a light and a dark version of each. The server
-  works out the season from the real equinoxes and solstices (`src/season.rs`).
+  works out the season from the real equinoxes and solstices (`src/season.rs`), and the site
+  never mentions it.
 - Content-parse regression test that loads the real `content/projects` directory, guarding
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
