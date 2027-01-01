@@ -88,14 +88,20 @@ pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
     let mut papers = library::papers().unwrap_or_default();
     papers.truncate(FRONT_PAGE_ITEMS);
 
-    let headline = fs::read_to_string("content/headline.txt").unwrap_or_default();
+    let headline = headline();
     render(&HomeTemplate {
-        page: Page::new("Kevin Lam", headline.trim(), "/"),
+        page: Page::new("Kevin Lam", &headline, "/"),
         side: SideList::home(project_links(&projects), paper_links(&papers)),
         headline,
         projects: projects.iter().map(ProjectCard::from).collect(),
         papers,
     })
+}
+
+/// The line under my name, on the homepage and the About page.
+fn headline() -> String {
+    let line = fs::read_to_string("content/headline.txt").unwrap_or_default();
+    line.trim().to_string()
 }
 
 // ── About ──────────────────────────────────────────
@@ -105,6 +111,7 @@ pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
 struct AboutTemplate {
     page: Page,
     side: SideList,
+    headline: String,
     about: About,
     body: String,
 }
@@ -114,10 +121,12 @@ pub async fn handle_about() -> Html<String> {
     for job in &mut about.background {
         job.place = markdown_inline(&job.place);
     }
+    let headline = headline();
     render(&AboutTemplate {
-        page: Page::new("About", summary(&about.body), "/about"),
+        page: Page::new("About", &headline, "/about"),
         side: SideList::section(Section::About, Vec::new(), None),
         body: markdown_to_html(&about.body),
+        headline,
         about,
     })
 }

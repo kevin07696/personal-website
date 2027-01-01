@@ -12,9 +12,10 @@
 {% endmacro %}
 
 {% block content %}
+{% include "_intro.html" %}
+
 <div class="about">
-    <img src="/static/images/profile/profile.jpg" width="660" height="660" alt="Kevin Lam in glasses, a navy suit and a burgundy paisley tie">
-    <div class="bio"><h1 class="hidden">About</h1>{{ body|safe }}</div>
+    <div class="bio">{{ body|safe }}</div>
     <div class="strip">
         {# The photos twice, so the strip can loop without a seam. #}
         <div class="window"><div class="run">{{ strip(false) }}{{ strip(true) }}</div></div>

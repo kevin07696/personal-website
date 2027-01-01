@@ -76,7 +76,7 @@ An update can also open a model to take apart. Put its parts list in `content/mo
 - `content/papers/NNNN_<slug>.html`: a paper as HTML, with its PDF in `static/papers/`
 - `content/reading.yaml`: the reading list
 - `content/about.md`: the About text, photos and background table
-- `content/headline.txt`: the line under the name on the homepage
+- `content/headline.txt`: the line under the name on the homepage and About
 
 ### Link previews
 

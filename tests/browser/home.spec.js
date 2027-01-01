@@ -49,6 +49,18 @@ test('the season is always the real one', async ({ page, request }) => {
     await expect(page.locator('html')).toHaveAttribute('data-season', season);
 });
 
+test('About opens with the same header as the homepage', async ({ page }) => {
+    await page.goto('/');
+    const home = await page.locator('.intro').innerText();
+    await page.goto('/about');
+    expect(await page.locator('.intro').innerText()).toBe(home);
+    await expect(page.locator('.intro nav a')).toHaveCount(3);
+    const top = async (query) => (await page.locator(query).boundingBox()).y;
+    expect(await top('.bio')).toBeLessThan(await top('.strip'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await top('.strip')).toBeLessThan(await top('.bio'));
+});
+
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
