@@ -212,6 +212,17 @@ main:focus { outline: none; }
     .links a[aria-current] { box-shadow: none; }
 }
 
+/* Without JavaScript the menu button can't open anything, so show the whole toolbar. */
+@media (scripting: none) {
+    .tools :is(.menu, .theme), .foot .season { display: none; }
+}
+@media (scripting: none) and (max-width: 800px) {
+    .bar { position: static; display: block; height: auto; }
+    .tools { margin: 0; }
+    .links { position: static; display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; max-height: none; border-width: 1.5px 0 0; box-shadow: none; visibility: visible; clip-path: none; }
+    .links::before { display: none; }
+}
+
 /* ── Drawing sheet ──────────────────── */
 .sheet { flex: 1; position: relative; display: grid; }
 
@@ -386,28 +397,30 @@ section:not(:last-of-type) { margin-bottom: 40px; }
 
 /* On a computer the whole homepage fits the window. Spacing shrinks with the
    height, and the sketches take whatever room is left. */
-@media (min-width: 1101px) and (max-height: 1060px) { main:has(.intro) { padding-bottom: 14px; } }
-@media (min-width: 1101px) and (max-height: 950px) {
+@media (min-width: 1101px) and (max-height: 1140px) {
     .sheet:has(.intro) { --top: clamp(16px, 3.8vh, 40px); }
     .sheet:has(.intro) .side { top: calc(68px + var(--top)); margin-top: var(--top); }
-    main:has(.intro) { display: flex; flex-direction: column; padding-top: var(--top); }
+    main:has(.intro) { display: flex; flex-direction: column; padding-top: var(--top); padding-bottom: 14px; }
     .intro { gap: clamp(20px, 3vh, 32px); margin-bottom: clamp(12px, 4.5vh, 48px); }
     .intro .portrait { width: clamp(100px, 17vh, 180px); }
     .intro h1 { font-size: clamp(34px, 5vh, 52px); }
     .intro ~ section { margin-bottom: 0; }
-    .intro + section { flex: 1 0 auto; display: flex; flex-direction: column; margin-bottom: clamp(8px, 2.6vh, 40px); }
+    .intro + section { flex: 1 0 auto; max-height: 380px; display: flex; flex-direction: column; margin-bottom: clamp(8px, 2.6vh, 40px); }
     .intro + section .cards { flex: 1; grid-template-rows: minmax(84px, 1fr) auto auto; row-gap: 0; }
     .intro + section .card { display: grid; grid-row: span 3; grid-template-rows: subgrid; padding-bottom: clamp(4px, 1.5vh, 16px); }
     .intro + section .sketch { height: 0; min-height: 100%; }
     .intro ~ section .entry { padding-block: clamp(4px, 1vh, 11px); }
 }
-/* A short window needs every line, so the intro stays on one and papers show just their titles. */
+/* A short window needs every line, so the intro uses its full width and papers show just their titles. */
 @media (min-width: 1101px) and (max-height: 740px) {
     main:has(.intro) { padding-bottom: 8px; }
-    .intro p { margin-top: 6px; text-wrap: nowrap; }
+    .intro p { margin-top: 6px; text-wrap: wrap; }
     .intro ~ section .card p { margin-top: 2px; line-height: 1.35; }
     .intro ~ section .entry .what span { display: none; }
 }
+/* A third paper needs the same savings sooner, and on the shortest windows the cards show just their names. */
+@media (min-width: 1101px) and (max-height: 890px) { main:has(.entry:nth-child(3)) .entry .what span { display: none; } }
+@media (min-width: 1101px) and (max-height: 740px) { main:has(.intro):has(.entry:nth-child(3)) .card p { display: none; } }
 
 @media (max-width: 900px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
