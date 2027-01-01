@@ -1,10 +1,15 @@
-// The window that takes a model apart: one picture for each view, 36 frames
-// between solid and apart, and parts that name themselves when you point at them.
+// The window that takes a model apart. It's solid, cut in half or apart, and each
+// has twelve pictures around it, so you can turn it. 36 frames go between solid
+// and apart. Parts name themselves when you point at them, and every picture
+// zooms in.
 //
 // The page has the parts list. Everything heavy loads when the window opens:
-// the pictures, and zones.json, which outlines every part in every view.
+// the pictures, and a file for each view that outlines every part.
 
 const FRAMES = 36, ACROSS = 6, SECONDS = 1.7;
+const TURNS = 12, MAX_ZOOM = 5;
+// The turn closest to the flat side view that it opens on.
+const SIDE = 10;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -13,8 +18,10 @@ for (const model of document.querySelectorAll('.model')) setUp(model, model.clos
 function setUp(model, opener) {
     const all = (query) => [...model.querySelectorAll(query)];
     const canvas = model.querySelector('canvas'), paint = canvas.getContext('2d'), sheet = new Image();
-    const picture = (name) => `${model.dataset.files}/${name}.webp${new URL(model.dataset.zones, location).search}`;
-    let frame = 0, run = 0;
+    const file = (name) => model.dataset.files.replace('solid.json', name);
+    let frame = 0, run = 0, mode = 'solid', angle = SIDE, zoom = 1;
+
+    const stage = model.querySelector('.stage');
 
     // ── Parts ──
     const row = (part) => model.querySelector(`li[data-part="${part}"]`);
@@ -28,11 +35,11 @@ function setUp(model, opener) {
         (group && !group.open ? group.querySelector('summary') : row(part)).classList.add('lit');
         for (const zone of all(`.zone[data-part="${part}"]`)) zone.classList.add('lit');
         if (!pane) return;
-        const name = pane.querySelector('.part-name'), box = pane.getBoundingClientRect();
-        name.textContent = `${part}  ${row(part).querySelector('span span').textContent}`;
-        name.hidden = false;
-        name.style.left = Math.max(4, Math.min(pane.clientWidth - name.offsetWidth - 4, pointer.clientX - box.left + 14)) + 'px';
-        name.style.top = Math.max(4, pointer.clientY - box.top - 40) + 'px';
+        const tag = pane.querySelector('.part-name'), box = pane.getBoundingClientRect(), edge = stage.getBoundingClientRect();
+        tag.textContent = `${part}  ${row(part).querySelector('span span').textContent}`;
+        tag.hidden = false;
+        tag.style.left = Math.max(edge.left + 4, Math.min(edge.right - tag.offsetWidth - 4, pointer.clientX + 14)) - box.left + 'px';
+        tag.style.top = Math.max(edge.top + 4, pointer.clientY - 40) - box.top + 'px';
     }
 
     function find(part) {
@@ -41,41 +48,48 @@ function setUp(model, opener) {
         row(part).scrollIntoView({ block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' });
     }
 
+    let dragged = false;
     const zoneAt = (e) => e.target.closest('.zone')?.dataset.part;
     for (const pane of all('.pane')) {
         pane.addEventListener('pointermove', (e) => light(zoneAt(e), pane, e));
         pane.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') light(); });
-        pane.addEventListener('click', (e) => { const part = zoneAt(e); if (part) { find(part); light(part, pane, e); } });
+        pane.addEventListener('click', (e) => { const part = !dragged && zoneAt(e); if (part) { find(part); light(part, pane, e); } });
     }
     const list = model.querySelector('.parts');
     list.addEventListener('pointerover', (e) => light(e.target.closest('li')?.dataset.part));
     list.addEventListener('pointerleave', () => light());
 
     // The outlines sit over each picture. Only the exploded view has numbers.
-    async function outline() {
-        const views = await (await fetch(model.dataset.zones)).json();
-        for (const [view, { size, zones, labels = [] }] of Object.entries(views)) {
+    const outlined = new Set();
+    async function outline(of) {
+        if (outlined.has(of)) return;
+        outlined.add(of);
+        const views = await (await fetch(file(`${of}.json`))).json();
+        for (const [name, { size, zones, labels = [] }] of Object.entries(views)) {
             const svg = document.createElementNS(SVG, 'svg');
             svg.setAttribute('viewBox', `0 0 ${size.join(' ')}`);
             svg.setAttribute('aria-hidden', 'true');
             svg.setAttribute('class', 'outline');
-            svg.dataset.view = view;
+            svg.dataset.view = name;
             svg.innerHTML = zones.map(([part, d]) => `<path class="zone" data-part="${part}" d="${d}"/>`).join('')
                 + labels.map(([part, x, y, u, v]) => `<g><path d="M${x} ${y}L${u} ${v}"/><circle cx="${x}" cy="${y}" r="4"/><circle class="number" cx="${u}" cy="${v}" r="28"/><text x="${u}" y="${v + 11}">${part}</text></g>`).join('');
-            model.querySelector(`img[data-view="${view}"]`).after(svg);
+            image(name).after(svg);
         }
         show(model.dataset.view);
     }
 
     // ── Views ──
-    const load = (view) => {
-        for (const img of all('img')) if (!img.src && (!view || img.dataset.view === view)) img.src = picture(img.dataset.view);
+    const image = (name) => model.querySelector(`img[data-view="${name}"]`);
+    const load = (name) => { const img = image(name); if (!img.src) img.src = file(`${name}.webp`); return img.decode().catch(() => { /* Show the description instead. */ }); };
+    const show = (name) => {
+        model.dataset.view = name;
+        for (const el of all('.pane [data-view]')) el.classList.toggle('shown', el.dataset.view === name);
     };
-    const show = (view) => {
-        model.dataset.view = view;
-        for (const el of all('.pane [data-view]')) el.classList.toggle('shown', el.dataset.view === view);
-    };
-    const press = (view) => { for (const button of all('.views button')) button.setAttribute('aria-pressed', button.dataset.view === view); };
+    const name = (of = mode, at = angle) => of === 'wire' ? of : of + at;
+    function prepare(of) {
+        for (let at = 0; at < (of === 'wire' ? 1 : TURNS); at++) load(name(of, at));
+        outline(of).catch(() => { /* The pictures and the list still work. */ });
+    }
 
     function draw() {
         const i = Math.round(frame), w = sheet.width / ACROSS;
@@ -83,32 +97,142 @@ function setUp(model, opener) {
         paint.drawImage(sheet, i % ACROSS * w, Math.floor(i / ACROSS) * w, w, w, 0, 0, canvas.width, canvas.height);
     }
 
-    // Isometric and apart are the two ends of the same movement, so play it between them.
-    function look(view) {
-        const was = model.dataset.view;
-        if (was === view) return;
-        const id = ++run, end = view === 'apart' ? FRAMES - 1 : 0;
+    // Each change gets a number. A newer one stops the ones before it.
+    async function change(steps) {
+        const id = ++run;
         model.classList.remove('filling');
         light();
-        press(view);
-        load(view);
-        const plays = view === 'apart' || (view === 'iso' && (was === 'apart' || was === 'moving'));
-        if (still.matches || !sheet.complete || !sheet.width || !plays) { frame = end; show(view); return; }
-        if (was !== 'moving') frame = FRAMES - 1 - end;
+        for (const step of steps) {
+            await step(() => id === run);
+            if (id !== run) return;
+        }
+    }
+    const see = (of, at) => async (current) => { await load(name(of, at)); if (current()) show(name(of, at)); };
+    const wait = () => new Promise((done) => setTimeout(done, 45));
+    // The steps from one angle to another, the short way around.
+    function spin(of, from, to) {
+        const far = (to - from + TURNS * 1.5) % TURNS - TURNS / 2, steps = [];
+        for (let i = 1; i <= Math.abs(far); i++) steps.push(see(of, (from + Math.sign(far) * i + TURNS) % TURNS), wait);
+        return steps;
+    }
+    // Solid and apart are the two ends of the same movement.
+    const play = (end) => (current) => new Promise((done) => {
+        if (model.dataset.view !== 'moving') frame = FRAMES - 1 - end;
         draw();
         show('moving');
         let last = 0;
         const step = (now) => {
-            if (id !== run) return;
+            if (!current()) return done();
             const by = last ? Math.min(60, now - last) / 1000 / SECONDS * (FRAMES - 1) : 0;
             last = now;
             frame = end ? Math.min(end, frame + by) : Math.max(0, frame - by);
             draw();
-            if (frame === end) show(view); else requestAnimationFrame(step);
+            if (frame === end) done(); else requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
+    });
+
+    function look(next) {
+        if (mode === next) return;
+        const was = mode, moving = model.dataset.view === 'moving';
+        if ((was === 'wire') !== (next === 'wire')) fit();
+        mode = next;
+        press();
+        prepare(next);
+        // The movement is only drawn from the front, so turn there, play it, and turn back.
+        const plays = !still.matches && sheet.complete && sheet.width && was !== 'wire' && (next === 'apart' || (was === 'apart' && next === 'solid'));
+        if (!plays) return change([see(next, angle)]);
+        const apart = next === 'apart';
+        change([...(moving ? [] : spin(apart ? 'solid' : 'apart', angle, 0)), play(apart ? FRAMES - 1 : 0), see(next, 0), ...spin(next, 0, angle)]);
     }
+    function turn(by) {
+        if (mode === 'wire') return;
+        angle = (angle + by + TURNS) % TURNS;
+        change([see(mode, angle)]);
+    }
+    const press = () => {
+        for (const button of all('.views button')) button.setAttribute('aria-pressed', button.dataset.view === mode);
+        for (const button of all('[data-turn]')) button.disabled = mode === 'wire';
+    };
     model.querySelector('.views').addEventListener('click', (e) => { const button = e.target.closest('button'); if (button) look(button.dataset.view); });
+
+    // ── Zoom ──
+    // A bigger picture makes the stage scroll. The spot at x and y stays where it is.
+    function zoomTo(to, x, y) {
+        const pane = all('.pane').find((el) => el.offsetWidth), frame = stage.getBoundingClientRect(), before = pane.getBoundingClientRect();
+        x ??= frame.left + frame.width / 2;
+        y ??= frame.top + frame.height / 2;
+        zoom = Math.max(1, Math.min(MAX_ZOOM, to));
+        if (zoom < 1.02) zoom = 1;
+        stage.style.setProperty('--zoom', zoom);
+        stage.classList.toggle('zoomed', zoom > 1);
+        const after = pane.getBoundingClientRect();
+        stage.scrollLeft += after.left + (x - before.left) / before.width * after.width - x;
+        stage.scrollTop += after.top + (y - before.top) / before.height * after.height - y;
+        light();
+    }
+    function fit() {
+        zoom = 1;
+        stage.style.removeProperty('--zoom');
+        stage.classList.remove('zoomed');
+        stage.scrollTo(0, 0);
+    }
+    function reset() {
+        fit();
+        turn(-angle);
+    }
+    // On a trackpad, pinch or scroll to zoom and swipe sideways to turn. A pinch arrives as a wheel with Ctrl held, and works anywhere in the window.
+    let swiped = 0;
+    const spot = (e) => stage.contains(e.target) ? [e.clientX, e.clientY] : [];
+    model.addEventListener('wheel', (e) => {
+        const pinch = e.ctrlKey;
+        if (!pinch && !stage.contains(e.target)) return;
+        e.preventDefault();
+        if (!pinch && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+            if (mode === 'wire') { stage.scrollLeft += e.deltaX; return; }
+            swiped += e.deltaX;
+            if (Math.abs(swiped) >= 60) { turn(Math.sign(swiped)); swiped = 0; }
+            return;
+        }
+        swiped = 0;
+        zoomTo(zoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / (pinch ? 60 : 240)), ...spot(e));
+    }, { passive: false });
+    // Safari on a Mac sends its own pinch events instead.
+    if (matchMedia('(hover: hover)').matches) {
+        let began = 1;
+        model.addEventListener('gesturestart', (e) => { e.preventDefault(); began = zoom; });
+        model.addEventListener('gesturechange', (e) => { e.preventDefault(); zoomTo(began * e.scale, ...spot(e)); });
+        model.addEventListener('gestureend', (e) => { e.preventDefault(); });
+    }
+    // A mouse drags the picture. Fingers scroll it by themselves.
+    stage.addEventListener('pointerdown', (e) => {
+        dragged = false;
+        if (e.pointerType !== 'mouse' || e.button || zoom === 1) return;
+        const from = [e.clientX + stage.scrollLeft, e.clientY + stage.scrollTop], start = [e.clientX, e.clientY];
+        const move = (e) => {
+            if (!dragged && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 4) return;
+            dragged = true;
+            stage.classList.add('dragging');
+            stage.scrollTo(from[0] - e.clientX, from[1] - e.clientY);
+        };
+        const drop = () => { removeEventListener('pointermove', move); stage.classList.remove('dragging'); };
+        addEventListener('pointermove', move);
+        addEventListener('pointerup', drop, { once: true });
+        addEventListener('pointercancel', drop, { once: true });
+    });
+    stage.addEventListener('dragstart', (e) => e.preventDefault());
+
+    model.querySelector('.handles').addEventListener('click', (e) => {
+        const button = e.target.closest('button');
+        if (button?.dataset.turn) turn(Number(button.dataset.turn));
+        else if (button?.dataset.zoom) zoomTo(zoom * 1.5 ** Number(button.dataset.zoom));
+        else if (button) reset();
+    });
+    model.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const act = { ArrowLeft: () => turn(1), ArrowRight: () => turn(-1), '+': () => zoomTo(zoom * 1.5), '=': () => zoomTo(zoom * 1.5), '-': () => zoomTo(zoom / 1.5), 0: reset }[e.key];
+        if (act) { e.preventDefault(); act(); }
+    });
 
     // ── Open and close ──
     // It opens on the side view the sketch shows, and the sketch fills in to become the real thing.
@@ -118,14 +242,16 @@ function setUp(model, opener) {
             ghost.setAttribute('class', 'ghost');
             ghost.setAttribute('viewBox', '0 0 900 1640');
             model.querySelector('.solid').append(ghost);
-            outline().catch(() => { /* The pictures and the list still work. */ });
-            sheet.src = picture('sheet');
-            setTimeout(load, 400);
+            sheet.src = file('sheet.webp');
+            setTimeout(() => { prepare('solid'); prepare('wire'); }, 400);
         }
-        load('side');
+        mode = 'solid';
+        angle = SIDE;
         run++;
         frame = 0;
-        press('side');
+        load('side');
+        fit();
+        press();
         show('side');
         for (const group of all('details')) group.open = false;
         model.classList.add('filling');

@@ -107,8 +107,15 @@ pub struct GalleryItem {
     pub alt: String,
 }
 
-/// The still views of a model, one picture each, beside its wiring drawing.
-pub const MODEL_VIEWS: [&str; 6] = ["iso", "front", "side", "back", "cut", "apart"];
+/// The views of a model that you can turn, and what to call them.
+pub const MODEL_VIEWS: [(&str, &str); 3] = [
+    ("solid", "solid"),
+    ("cut", "cut in half"),
+    ("apart", "apart"),
+];
+
+/// How many pictures go around a model in each view: `solid0.webp` and so on.
+pub const MODEL_TURNS: usize = 12;
 
 /// Something to look at from every side and take apart. Its pictures, and the
 /// outlines you can point at, are in `static/models/<slug>/`.
@@ -264,14 +271,21 @@ mod tests {
             let path = file.path();
             let model = model(path.file_stem().unwrap().to_str().unwrap()).unwrap();
             let files = format!("static/models/{}", model.slug);
-            for picture in MODEL_VIEWS.iter().chain(&["wire", "sheet"]) {
+            for picture in ["side", "sheet", "wire"] {
                 exists(&format!("{files}/{picture}.webp"));
             }
+            for (view, _) in MODEL_VIEWS {
+                for turn in 0..MODEL_TURNS {
+                    exists(&format!("{files}/{view}{turn}.webp"));
+                }
+            }
             let parts: usize = model.groups.iter().map(|group| group.parts.len()).sum();
-            let zones = fs::read_to_string(format!("{files}/zones.json")).unwrap();
-            for zone in zones.split("[").filter(|zone| zone.contains(",\"M")) {
-                let part: usize = zone.split(',').next().unwrap().parse().unwrap();
-                assert!((1..=parts).contains(&part), "no part {part}");
+            for view in ["solid", "cut", "apart", "wire"] {
+                let zones = fs::read_to_string(format!("{files}/{view}.json")).unwrap();
+                for zone in zones.split("[").filter(|zone| zone.contains(",\"M")) {
+                    let part: usize = zone.split(',').next().unwrap().parse().unwrap();
+                    assert!((1..=parts).contains(&part), "no part {part}");
+                }
             }
         }
     }

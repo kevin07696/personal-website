@@ -1,4 +1,4 @@
-<dialog class="model" aria-label="{{ model.title }}: views, parts and wiring" data-files="/static/models/{{ model.slug }}" data-zones="{{ crate::assets::url(format!("models/{}/zones.json", model.slug)) }}">
+<dialog class="model" tabindex="-1" aria-label="{{ model.title }}: views, parts and wiring" data-files="{{ crate::assets::url(format!("models/{}/solid.json", model.slug)) }}">
     <div class="model-head">
         <h2>{{ model.title }}</h2>
         <h3>Parts</h3>
@@ -7,14 +7,17 @@
     <div class="model-body">
         <div class="stage">
             <div class="pane solid">
-                {% for view in crate::library::MODEL_VIEWS %}
-                <img data-view="{{ view }}" alt="{{ model.title }}, {{ view }} view" width="900" height="1640">
+                <img data-view="side" alt="{{ model.title }}, side view" width="900" height="1640">
+                {% for (view, label) in crate::library::MODEL_VIEWS %}
+                {% for turn in 0..crate::library::MODEL_TURNS %}
+                <img data-view="{{ view }}{{ turn }}" alt="{{ model.title }}, {{ label }}, turned {{ turn * 30 }} degrees" width="{% if view.starts_with("apart") %}1640{% else %}900{% endif %}" height="1640">
+                {% endfor %}
                 {% endfor %}
                 <canvas width="1120" height="1120" aria-hidden="true"></canvas>
                 <span class="part-name" hidden></span>
             </div>
             <div class="pane wiring">
-                <img data-view="wire" alt="{{ model.wiring }}" width="2020" height="1630">
+                <img data-view="wire" alt="{{ model.wiring }}" width="2600" height="1990">
                 <span class="part-name" hidden></span>
             </div>
         </div>
@@ -30,13 +33,19 @@
             {% endfor %}
         </div>
     </div>
-    <div class="views" role="group" aria-label="Views of {{ model.title|lower }}">
-            <button type="button" data-view="iso" aria-pressed="false" data-hint="View: isometric"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l8 4.5-8 4.5-8-4.5z"/><path class="fill" d="M4 7.5v9l8 4.5v-9zM20 7.5v9l-8 4.5v-9z"/></svg>Isometric</button>
-            <button type="button" data-view="front" aria-pressed="false" data-hint="View: front"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 7.5v9l8 4.5v-9z"/><path d="M12 3l8 4.5-8 4.5-8-4.5zM20 7.5v9l-8 4.5"/></svg>Front</button>
-            <button type="button" data-view="side" aria-pressed="false" data-hint="View: side"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M20 7.5v9l-8 4.5v-9z"/><path d="M12 3l8 4.5-8 4.5-8-4.5zM4 7.5v9l8 4.5"/></svg>Side</button>
-            <button type="button" data-view="back" aria-pressed="false" data-hint="View: back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5-8 4.5-8-4.5zM4 7.5v9l8 4.5 8-4.5v-9M12 12v9"/><path d="M9 7.5h7M13.5 5l2.5 2.5-2.5 2.5"/></svg>Back</button>
+    <div class="controls">
+        <div class="views" role="group" aria-label="Views of {{ model.title|lower }}">
+            <button type="button" data-view="solid" aria-pressed="false" data-hint="View: solid"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l8 4.5-8 4.5-8-4.5z"/><path class="fill" d="M4 7.5v9l8 4.5v-9zM20 7.5v9l-8 4.5v-9z"/></svg>Solid</button>
             <button type="button" data-view="cut" aria-pressed="false" data-hint="View: cutaway"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 5h8v14H4z"/><path d="M12 2v20" stroke-dasharray="3 2.5"/><path d="M12 5h8v14h-8" opacity=".45"/></svg>Cutaway</button>
             <button type="button" data-view="apart" aria-pressed="false" data-hint="View: apart"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M8 9h8v6H8z"/><path d="M6 4h12M6 20h12M12 7V4.5M12 17v2.5"/></svg>Apart</button>
             <button type="button" data-view="wire" aria-pressed="false" data-hint="View: wiring"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 4h7v6H3zM14 14h7v6h-7z"/><path d="M6.5 10v4a3 3 0 0 0 3 3H14"/></svg>Wiring</button>
+        </div>
+        <div class="handles" role="group" aria-label="Turn and zoom">
+            <button type="button" data-turn="1" aria-label="Turn left" data-hint="Turn left: left arrow key, or swipe sideways"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button type="button" data-turn="-1" aria-label="Turn right" data-hint="Turn right: right arrow key, or swipe sideways"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            <button type="button" data-zoom="-1" aria-label="Zoom out" data-hint="Zoom out: pinch or scroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <button type="button" data-zoom="1" aria-label="Zoom in" data-hint="Zoom in: pinch or scroll. Drag to move around"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+            <button type="button" class="reset" data-hint="Reset: the whole picture, facing front">Reset</button>
+        </div>
     </div>
 </dialog>
