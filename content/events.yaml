@@ -1,0 +1,11 @@
+# Current events, on the homepage. Newest month first, and newest event first
+# inside it. Old ones can stay: the log shows as many as fit.
+- month: Jan 2027
+  events:
+    - Started [the next duck](/projects/microduck)
+    - Rebuilt this site
+    - Reading [Reflexion](/reading)
+- month: Dec 2026
+  events:
+    - Wrote [Agentic Detective](/papers/agentic-detective)
+    - Duck took its first steps

@@ -8,7 +8,7 @@ use axum::response::{Html, IntoResponse, Response};
 
 use crate::demos::DemoRegistry;
 use crate::domain::{BlogPost, PostSummary, Project};
-use crate::library::{self, About, Paper, Reading, Update};
+use crate::library::{self, About, Month, Paper, Reading, Update};
 use crate::page::{self, Page, SITE};
 use crate::port::PublishedReader;
 use crate::service::{markdown_inline, markdown_to_html, split_intro, summary};
@@ -77,6 +77,9 @@ struct HomeTemplate {
     headline: String,
     projects: Vec<ProjectCard>,
     papers: Vec<Paper>,
+    events: Vec<Month>,
+    /// The newest event and its month, for the bottom bar on smaller screens.
+    latest: Option<String>,
 }
 
 /// How many projects and papers the homepage shows before "View all".
@@ -88,14 +91,31 @@ pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
     let mut papers = library::papers().unwrap_or_default();
     papers.truncate(FRONT_PAGE_ITEMS);
 
-    let headline = fs::read_to_string("content/headline.txt").unwrap_or_default();
+    let mut events = library::events().unwrap_or_default();
+    let latest = events.first().and_then(|month| {
+        let event = summary(month.events.first()?);
+        Some(format!("{}  {event}", month.month))
+    });
+    for event in events.iter_mut().flat_map(|month| &mut month.events) {
+        *event = markdown_inline(event);
+    }
+
+    let headline = headline();
     render(&HomeTemplate {
-        page: Page::new("Kevin Lam", headline.trim(), "/"),
+        page: Page::new("Kevin Lam", &headline, "/"),
         side: SideList::home(project_links(&projects), paper_links(&papers)),
         headline,
         projects: projects.iter().map(ProjectCard::from).collect(),
         papers,
+        events,
+        latest,
     })
+}
+
+/// The line under my name, on the homepage and the About page.
+fn headline() -> String {
+    let line = fs::read_to_string("content/headline.txt").unwrap_or_default();
+    line.trim().to_string()
 }
 
 // ── About ──────────────────────────────────────────
@@ -105,6 +125,7 @@ pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
 struct AboutTemplate {
     page: Page,
     side: SideList,
+    headline: String,
     about: About,
     body: String,
 }
@@ -114,10 +135,12 @@ pub async fn handle_about() -> Html<String> {
     for job in &mut about.background {
         job.place = markdown_inline(&job.place);
     }
+    let headline = headline();
     render(&AboutTemplate {
-        page: Page::new("About", summary(&about.body), "/about"),
+        page: Page::new("About", &headline, "/about"),
         side: SideList::section(Section::About, Vec::new(), None),
         body: markdown_to_html(&about.body),
+        headline,
         about,
     })
 }

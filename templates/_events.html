@@ -1,0 +1,10 @@
+<aside class="events" id="events" aria-labelledby="events-title">
+    <h2 id="events-title"><i aria-hidden="true"></i>Current events</h2>
+    <div class="fit">
+        {% for month in events %}
+        {% for event in month.events %}
+        <div>{% if loop.first %}<h3><span>{{ month.month }}</span></h3>{% endif %}<p><span>{{ event|safe }}</span></p></div>
+        {% endfor %}
+        {% endfor %}
+    </div>
+</aside>

@@ -14,7 +14,11 @@ All notable changes to this project are documented in this file.
 - New homepage. Project sketches build into 3D parts when you point at them, and the photo turns
   into a drawing. On a computer it all fits in one window. A project gets a sketch from `content/sketches/<slug>.svg` and
   `static/sketches/<slug>.json`. The line under the name is in `content/headline.txt`.
-- Descriptions and link previews for every page, a sitemap and `robots.txt`.
+- Current events on the homepage: a dated log that shows as many events as fit. On smaller screens
+  it slides up from the bottom bar. The events are in `content/events.yaml`.
+- Descriptions for every page, a sitemap and `robots.txt`.
+- Link previews: each page's sketch, or my portrait, in the season's colors. `scripts/previews.mjs`
+  draws them.
 - Page tests: every page loads, and every link and file on it exists.
 - Browser tests (`tests/browser`): the windows, menus and hover effects, and accessibility on every
   page in every season.
@@ -28,6 +32,9 @@ All notable changes to this project are documented in this file.
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
 ### Changed
+- Browsers keep styles, scripts and fonts for a year, and still get new ones right after a deploy. The
+  profile photo is a quarter of its old size.
+- About opens with the same header as the homepage: photo, name, one line and links.
 - New logo: my initials as a robot arm on a desk. The K lies on its side as the desk, and the L stands
   on it upside down as the arm, in the season's toolbar color.
 - Dates use jiff instead of chrono, which is no longer maintained.

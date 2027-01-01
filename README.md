@@ -75,12 +75,18 @@ An update can also open a model to take apart. Put its parts list in `content/mo
 
 - `content/papers/NNNN_<slug>.html`: a paper as HTML, with its PDF in `static/papers/`
 - `content/reading.yaml`: the reading list
+- `content/events.yaml`: Current events on the homepage, newest first. It shows as many as fit
 - `content/about.md`: the About text, photos and background table
-- `content/headline.txt`: the line under the name on the homepage
+- `content/headline.txt`: the line under the name on the homepage and About
 
 ### Link previews
 
-The picture people see when someone shares a page is `static/images/previews/<slug>.png`, 1200 by 630. A project or paper without one uses `home.png`.
+The picture people see when someone shares a page is its sketch, `content/sketches/<slug>.svg`, in the season's colors. Pages without a sketch use my portrait. After adding or changing a sketch, draw the pictures again:
+
+```bash
+(cd tests/browser && npm ci)    # once
+node scripts/previews.mjs
+```
 
 ### Videos
 

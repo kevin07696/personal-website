@@ -25,6 +25,15 @@ pub struct Reading {
     pub now: bool,
 }
 
+/// What happened in one month, for the log on the homepage.
+#[derive(Deserialize)]
+pub struct Month {
+    /// As shown, e.g. "Jan 2027".
+    pub month: String,
+    /// One line each, newest first. Markdown, so they can link.
+    pub events: Vec<String>,
+}
+
 #[derive(Deserialize)]
 pub struct Paper {
     pub slug: String,
@@ -148,6 +157,11 @@ pub fn reading() -> Result<Vec<Reading>, RepositoryError> {
     read_yaml("content/reading.yaml")
 }
 
+/// Current events, newest first.
+pub fn events() -> Result<Vec<Month>, RepositoryError> {
+    read_yaml("content/events.yaml")
+}
+
 fn read_yaml<T: DeserializeOwned>(path: &str) -> Result<T, RepositoryError> {
     yaml_serde::from_str(&fs::read_to_string(path)?)
         .map_err(|err| RepositoryError::InOut(std::io::Error::other(format!("{path}: {err}"))))
@@ -201,6 +215,13 @@ mod tests {
     fn reading_list_loads() {
         let list = reading().unwrap();
         assert!(list.iter().any(|paper| paper.now));
+    }
+
+    #[test]
+    fn events_load_and_no_month_is_empty() {
+        let months = events().unwrap();
+        assert!(!months.is_empty());
+        assert!(months.iter().all(|month| !month.events.is_empty()));
     }
 
     #[test]
