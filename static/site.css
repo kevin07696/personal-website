@@ -309,16 +309,8 @@ main {
 }
 .hint:not(:empty) + .position { display: none; }
 
-.season { display: flex; align-items: center; gap: 9px; flex: none; height: 32px; padding: 0 10px; }
-.season i { display: flex; border: 1.5px solid currentColor; }
-.season b { width: 9px; height: 11px; }
-.season b:nth-child(1) { background: var(--page); }
-.season b:nth-child(2) { background: var(--tool); }
-.season b:nth-child(3) { background: var(--accent); }
-.season-name { text-transform: capitalize; }
-
 @media (max-width: 760px) {
-    .foot { padding: 0 11px 0 21px; }
+    .foot { padding: 0 21px; }
     .readout { flex: 1; justify-content: flex-end; }
     .position { display: none; }
     .foot:has(.hint:not(:empty)) .prompt { display: none; }

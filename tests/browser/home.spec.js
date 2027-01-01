@@ -47,7 +47,6 @@ test('the season is always the real one', async ({ page, request }) => {
     await page.evaluate(() => sessionStorage.setItem('season', document.documentElement.dataset.season === 'summer' ? 'winter' : 'summer'));
     await page.goto('/papers');
     await expect(page.locator('html')).toHaveAttribute('data-season', season);
-    await expect(page.locator('.season-name')).toHaveText(season);
 });
 
 test.describe('on a phone', () => {
