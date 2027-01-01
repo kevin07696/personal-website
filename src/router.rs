@@ -1,23 +1,40 @@
 use std::sync::Arc;
 
 use axum::Router;
+use axum::extract::Request;
 use axum::http::{HeaderValue, header};
-use axum::response::Redirect;
+use axum::middleware::{self, Next};
+use axum::response::{Redirect, Response};
 use axum::routing::get;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 use tower_http::services::ServeDir;
-use tower_http::set_header::{SetResponseHeader, SetResponseHeaderLayer};
 
+use crate::assets;
 use crate::handler::{
     AppState, handle_about, handle_blogpost, handle_home, handle_list_papers, handle_list_posts,
     handle_list_projects, handle_not_found, handle_paper, handle_project, handle_reading,
     handle_robots, handle_sitemap,
 };
 
-/// Static files keep the same URL when they change, so cache for a day
-/// rather than indefinitely.
-const STATIC_CACHE: HeaderValue = HeaderValue::from_static("public, max-age=86400");
+/// Say how long browsers may keep a response. Pages are checked every time, so
+/// nobody gets last season's colors.
+async fn set_cache(request: Request, next: Next) -> Response {
+    let uri = request.uri();
+    let is_file = uri.path().starts_with("/static/");
+    let file_cache = assets::cache_control(uri.path(), uri.query());
+    let mut response = next.run(request).await;
+    let found = !response.status().is_client_error();
+    let cache = if is_file && found {
+        file_cache
+    } else {
+        "no-cache"
+    };
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    response
+}
 
 /// Addresses people type or still have from before, and where they lead.
 const SHORTCUTS: [(&str, &str); 9] = [
@@ -50,12 +67,6 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         app = app.route(from, get(move || async move { Redirect::permanent(to) }));
     }
 
-    let static_files = SetResponseHeader::if_not_present(
-        ServeDir::new("static"),
-        header::CACHE_CONTROL,
-        STATIC_CACHE,
-    );
-
     // Video and PDF files are already compressed. Compressing them again wastes
     // CPU and drops the Accept-Ranges header that players need for seeking.
     let compression = CompressionLayer::new().compress_when(
@@ -68,14 +79,10 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .demos
         .clone()
         .merge_routes(app)
-        .nest_service("/static", static_files)
+        .nest_service("/static", ServeDir::new("static"))
         .fallback(handle_not_found)
         .layer(compression)
-        // Check pages every time, so nobody gets last season's colors.
-        .layer(SetResponseHeaderLayer::if_not_present(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static("no-cache"),
-        ))
+        .layer(middleware::from_fn(set_cache))
         .with_state(state)
 }
 
@@ -160,9 +167,18 @@ mod tests {
     #[tokio::test]
     async fn browsers_keep_static_files_but_check_pages_again() {
         let app = create_app(site());
+        let (day, year) = (
+            "public, max-age=86400",
+            "public, max-age=31536000, immutable",
+        );
+        let current = assets::url("site.css");
         for (path, cache) in [
             ("/", "no-cache"),
-            ("/static/site.css", "public, max-age=86400"),
+            ("/static/nope.css", "no-cache"),
+            ("/static/site.css", day),
+            ("/static/site.css?v=00000000", day),
+            (current.as_str(), year),
+            ("/static/fonts/hanken-grotesk.woff2", year),
         ] {
             let request = Request::get(path).body(Body::empty()).unwrap();
             let response = app.clone().oneshot(request).await.unwrap();

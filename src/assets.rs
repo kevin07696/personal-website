@@ -8,13 +8,25 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 /// A short hash of everything in `static/` except the videos, worked out once at
-/// startup. Browsers cache static files for a day, so without it a visitor could
-/// see a new page with yesterday's styles or sketches right after a deploy.
+/// startup. It gives a file a new address when anything changes, so browsers can
+/// keep their copy and still never show yesterday's styles after a deploy.
 static VERSION: LazyLock<String> = LazyLock::new(|| version(Path::new("static")));
 
 /// The address of a file in `static/`, e.g. `site.css` is `/static/site.css?v=1a2b3c4d`.
 pub fn url(file: impl Display) -> String {
     format!("/static/{file}?v={}", *VERSION)
+}
+
+/// How long a browser may keep a static file. An address with this version in it
+/// always means the same file, and so does a font, so those last a year. The
+/// version has to match: during a deploy the old site may be asked for a new file.
+pub fn cache_control(path: &str, query: Option<&str>) -> &'static str {
+    let current = query.and_then(|query| query.strip_prefix("v=")) == Some(VERSION.as_str());
+    if current || path.starts_with("/static/fonts/") {
+        "public, max-age=31536000, immutable"
+    } else {
+        "public, max-age=86400"
+    }
 }
 
 /// Where videos are served from. They are too big for the repo, so `MEDIA_URL`

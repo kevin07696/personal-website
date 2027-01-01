@@ -28,6 +28,8 @@ All notable changes to this project are documented in this file.
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
 ### Changed
+- Browsers keep styles, scripts and fonts for a year, and still get new ones right after a deploy. The
+  profile photo is a quarter of its old size.
 - About opens with the same header as the homepage: photo, name, one line and links.
 - New logo: my initials as a robot arm on a desk. The K lies on its side as the desk, and the L stands
   on it upside down as the arm, in the season's toolbar color.
