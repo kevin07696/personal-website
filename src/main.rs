@@ -1,4 +1,5 @@
 mod adapter;
+mod assets;
 mod demos;
 mod domain;
 mod handler;
