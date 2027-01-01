@@ -1,10 +1,15 @@
 mod adapter;
+mod assets;
 mod demos;
 mod domain;
 mod handler;
+mod library;
+mod page;
 mod port;
 mod router;
+mod season;
 mod service;
+mod side;
 
 use std::path::PathBuf;
 use std::sync::Arc;

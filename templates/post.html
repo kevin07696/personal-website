@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block prompt %}Blog{% endblock %}
+
+{% block content %}
+<article class="prose">
+    <h1 class="title">{{ post.title }}</h1>
+    <p class="meta">
+        <time datetime="{{ post.status.effective_date().strftime("%Y-%m-%d") }}">{{ published }}</time>
+        {% if let Some(updated) = updated %}<span>Updated {{ updated }}</span>{% endif %}
+        {% for project in projects %}<a href="/projects/{{ project.slug }}" data-hint="{{ project.title }}: see the project">{{ project.title }} project</a>{% endfor %}
+    </p>
+    {{ body|safe }}
+</article>
+{% endblock %}

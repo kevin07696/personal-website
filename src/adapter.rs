@@ -1,22 +1,17 @@
-use chrono::Utc;
+use jiff::Timestamp;
 
 use crate::domain::{BlogPost, HasPublishStatus, PostSummary, Project};
 use crate::port::{ContentWriter, PublishedReader, RepositoryError};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
 use std::{fs, io};
 
 pub struct MarkdownBlogPostRepository {
     content_dir: PathBuf,
-    tags_cache: OnceLock<Arc<Vec<String>>>,
 }
 
 impl MarkdownBlogPostRepository {
     pub fn new(content_dir: PathBuf) -> Self {
-        Self {
-            content_dir,
-            tags_cache: OnceLock::new(),
-        }
+        Self { content_dir }
     }
 }
 
@@ -26,45 +21,8 @@ impl PublishedReader<BlogPost, PostSummary> for MarkdownBlogPostRepository {
         post.content = body;
         Ok(post)
     }
-    fn list_published(
-        &self,
-        page: u16,
-        size: u16,
-        tag: Option<&str>,
-    ) -> Result<Vec<PostSummary>, RepositoryError> {
-        let page = page.max(1);
-        let size = size.max(1);
-        let skip = (page as usize - 1) * size as usize;
-        let names = read_sorted_entries(&self.content_dir)?;
-        let mut matched: Vec<PostSummary> = Vec::new();
-
-        for name in &names {
-            let path = self.content_dir.join(name);
-            let raw = read_file(&path)?;
-            let (metadata, _body) = parse_metadata(&raw, &path)?;
-            let item: PostSummary = deserialize(metadata, &path)?;
-
-            if !item.status().is_published {
-                continue;
-            }
-            if let Some(t) = tag
-                && !item.tags.iter().any(|x| x.eq_ignore_ascii_case(t))
-            {
-                continue;
-            }
-            matched.push(item);
-        }
-
-        // Newest first, by published date (created date for unpublished
-        // drafts). Sorting after collecting all matches lets the order
-        // reflect dates rather than filename index.
-        matched.sort_by_key(|m| std::cmp::Reverse(m.status().effective_date()));
-
-        Ok(matched.into_iter().skip(skip).take(size as usize).collect())
-    }
-
-    fn tags(&self) -> Arc<Vec<String>> {
-        cached_tags::<PostSummary>(&self.tags_cache, &self.content_dir, |p| &p.tags)
+    fn list_published(&self) -> Result<Vec<PostSummary>, RepositoryError> {
+        list_published_entries(&self.content_dir)
     }
 }
 
@@ -100,15 +58,11 @@ fn blog_scaffold(slug: &str, suffix: &str) -> String {
 
 pub struct MarkdownProjectRepository {
     content_dir: PathBuf,
-    tags_cache: OnceLock<Arc<Vec<String>>>,
 }
 
 impl MarkdownProjectRepository {
     pub fn new(content_dir: PathBuf) -> Self {
-        Self {
-            content_dir,
-            tags_cache: OnceLock::new(),
-        }
+        Self { content_dir }
     }
 }
 
@@ -118,45 +72,8 @@ impl PublishedReader<Project, Project> for MarkdownProjectRepository {
         project.content = body;
         Ok(project)
     }
-    fn list_published(
-        &self,
-        page: u16,
-        size: u16,
-        tag: Option<&str>,
-    ) -> Result<Vec<Project>, RepositoryError> {
-        let page = page.max(1);
-        let size = size.max(1);
-        let skip = (page as usize - 1) * size as usize;
-        let names = read_sorted_entries(&self.content_dir)?;
-        let mut matched: Vec<Project> = Vec::new();
-
-        for name in &names {
-            let path = self.content_dir.join(name);
-            let raw = read_file(&path)?;
-            let (metadata, _body) = parse_metadata(&raw, &path)?;
-            let item: Project = deserialize(metadata, &path)?;
-
-            if !item.status().is_published {
-                continue;
-            }
-            if let Some(t) = tag
-                && !item.tags.iter().any(|x| x.eq_ignore_ascii_case(t))
-            {
-                continue;
-            }
-            matched.push(item);
-        }
-
-        // Newest first, by published date (created date for unpublished
-        // drafts). Sorting after collecting all matches lets the order
-        // reflect dates rather than filename index.
-        matched.sort_by_key(|m| std::cmp::Reverse(m.status().effective_date()));
-
-        Ok(matched.into_iter().skip(skip).take(size as usize).collect())
-    }
-
-    fn tags(&self) -> Arc<Vec<String>> {
-        cached_tags::<Project>(&self.tags_cache, &self.content_dir, |p| &p.tags)
+    fn list_published(&self) -> Result<Vec<Project>, RepositoryError> {
+        list_published_entries(&self.content_dir)
     }
 }
 
@@ -185,7 +102,7 @@ where
 
     let index = next_index(content_dir)?;
     let path = build_entry_path(content_dir, slug, index);
-    let created_at = Utc::now().to_rfc3339();
+    let created_at = Timestamp::now();
 
     let suffix = format!("created_at: {created_at}\nis_published: false\n");
     let content = build_content(&suffix);
@@ -202,7 +119,7 @@ where
     let (metadata, body) = parse_metadata(&raw, &path)?;
     let mut item: T = deserialize(metadata, &path)?;
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let status = item.status_mut();
     status.is_published = !status.is_published;
     status.updated_at = Some(now);
@@ -218,20 +135,44 @@ where
     write_file(&path, &output)
 }
 
+/// Every published entry in a directory, newest first by published date
+/// (created date for drafts), so the order matches the dates people see.
+fn list_published_entries<T>(content_dir: &Path) -> Result<Vec<T>, RepositoryError>
+where
+    T: serde::de::DeserializeOwned + HasPublishStatus,
+{
+    let mut entries = Vec::new();
+    for name in read_sorted_entries(content_dir)? {
+        let (entry, _body) = read_entry::<T>(&content_dir.join(name))?;
+        if entry.status().is_published {
+            entries.push(entry);
+        }
+    }
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.status().effective_date()));
+    Ok(entries)
+}
+
+/// Read one content file: its frontmatter as `T`, and the text below it.
+pub fn read_entry<T: serde::de::DeserializeOwned>(
+    path: &Path,
+) -> Result<(T, String), RepositoryError> {
+    let raw = read_file(path)?;
+    let (metadata, body) = parse_metadata(&raw, path)?;
+    Ok((deserialize(metadata, path)?, body.to_string()))
+}
+
 fn get_published_entry<T>(content_dir: &Path, slug: &str) -> Result<(T, String), RepositoryError>
 where
     T: serde::de::DeserializeOwned + HasPublishStatus,
 {
     let path = find_path_by_slug(content_dir, slug)?;
-    let raw = read_file(&path)?;
-    let (metadata, body) = parse_metadata(&raw, &path)?;
-    let item: T = deserialize(metadata, &path)?;
+    let (item, body) = read_entry::<T>(&path)?;
 
     if !item.status().is_published {
         return Err(RepositoryError::NotFound(slug.to_string()));
     }
 
-    Ok((item, body.to_string()))
+    Ok((item, body))
 }
 
 fn read_file(path: &Path) -> Result<String, RepositoryError> {
@@ -337,7 +278,7 @@ fn find_path_by_slug(content_dir: &Path, slug: &str) -> Result<PathBuf, Reposito
         .ok_or_else(|| RepositoryError::NotFound(slug.to_string()))
 }
 
-fn read_sorted_entries(content_dir: &Path) -> Result<Vec<String>, RepositoryError> {
+pub fn read_sorted_entries(content_dir: &Path) -> Result<Vec<String>, RepositoryError> {
     let entries = fs::read_dir(content_dir).map_err(|e| {
         RepositoryError::InOut(io::Error::new(
             e.kind(),
@@ -369,69 +310,6 @@ fn read_sorted_entries(content_dir: &Path) -> Result<Vec<String>, RepositoryErro
     Ok(names)
 }
 
-/// Normalize tags to lowercase, sort alphabetically, and remove duplicates,
-/// so tags differing only by case (e.g. "React" and "react") collapse into a
-/// single filter entry. Tag matching elsewhere is likewise case-insensitive.
-fn dedup_sort_tags(mut tags: Vec<String>) -> Vec<String> {
-    for tag in &mut tags {
-        *tag = tag.to_lowercase();
-    }
-    tags.sort();
-    tags.dedup();
-    tags
-}
-
-/// Return the cached tag list, computing and caching it on first success.
-/// A scan error is logged and an empty list returned WITHOUT caching, so a
-/// transient filesystem error at first call doesn't poison the cache for the
-/// life of the process — the next call retries.
-fn cached_tags<T>(
-    cache: &OnceLock<Arc<Vec<String>>>,
-    content_dir: &Path,
-    extract_tags: impl Fn(&T) -> &[String],
-) -> Arc<Vec<String>>
-where
-    T: serde::de::DeserializeOwned + HasPublishStatus,
-{
-    if let Some(tags) = cache.get() {
-        return tags.clone();
-    }
-    match collect_published_tags::<T>(content_dir, extract_tags) {
-        Ok(tags) => cache.get_or_init(|| Arc::new(tags)).clone(),
-        Err(e) => {
-            eprintln!("failed to compute tags from {}: {e}", content_dir.display());
-            Arc::new(Vec::new())
-        }
-    }
-}
-
-/// Gather the deduplicated, normalized tags across every published entry in a
-/// content directory. `T` is the metadata type to deserialize (it carries the
-/// publish status and tags). Errors reading an individual entry abort the
-/// scan, matching the rest of the repository's behavior.
-fn collect_published_tags<T>(
-    content_dir: &Path,
-    extract_tags: impl Fn(&T) -> &[String],
-) -> Result<Vec<String>, RepositoryError>
-where
-    T: serde::de::DeserializeOwned + HasPublishStatus,
-{
-    let names = read_sorted_entries(content_dir)?;
-    let mut all_tags: Vec<String> = Vec::new();
-
-    for name in &names {
-        let path = content_dir.join(name);
-        let raw = read_file(&path)?;
-        let (metadata, _body) = parse_metadata(&raw, &path)?;
-        let item: T = deserialize(metadata, &path)?;
-        if item.status().is_published {
-            all_tags.extend(extract_tags(&item).iter().cloned());
-        }
-    }
-
-    Ok(dedup_sort_tags(all_tags))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -444,44 +322,24 @@ mod tests {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("content/projects");
         let repo = MarkdownProjectRepository::new(dir);
         let projects = repo
-            .list_published(1, 1000, None)
+            .list_published()
             .expect("all project frontmatter must parse");
-        assert!(
-            projects.iter().any(|p| p.slug == "ai-task-manager"),
-            "ai-task-manager project should be present and published"
-        );
-        // Sanity: the demo wiring field is set.
-        let tm = projects
+        let car = projects
             .iter()
-            .find(|p| p.slug == "ai-task-manager")
-            .unwrap();
-        assert_eq!(tm.demo.as_deref(), Some("task-manager"));
+            .find(|p| p.slug == "car-dealership-rag")
+            .expect("car-dealership-rag should be present and published");
+        // Sanity: the demo wiring field is set.
+        assert_eq!(car.demo.as_deref(), Some("rag-chat"));
     }
 
     #[test]
-    fn dedup_sort_tags_dedups_and_sorts() {
-        let input = vec![
-            "rag".to_string(),
-            "llm".to_string(),
-            "ai".to_string(),
-            "rag".to_string(),
-            "postgres".to_string(),
-            "ai".to_string(),
-        ];
-        let out = dedup_sort_tags(input);
-        assert_eq!(out, vec!["ai", "llm", "postgres", "rag"]);
-    }
-
-    #[test]
-    fn dedup_sort_tags_normalizes_case() {
-        let input = vec![
-            "React".to_string(),
-            "react".to_string(),
-            "REACT".to_string(),
-            "Rust".to_string(),
-        ];
-        let out = dedup_sort_tags(input);
-        assert_eq!(out, vec!["react", "rust"]);
+    fn real_blog_content_parses_newest_first() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("content/blog");
+        let posts = MarkdownBlogPostRepository::new(dir)
+            .list_published()
+            .expect("all post frontmatter must parse");
+        let dates: Vec<_> = posts.iter().map(|p| p.status.effective_date()).collect();
+        assert!(!dates.is_empty() && dates.is_sorted_by(|a, b| a >= b));
     }
 
     #[test]

@@ -1,0 +1,18 @@
+# The Reading page, in the order shown. Mark what you are reading with `now: true`.
+- title: "Reflexion: Language Agents with Verbal Reinforcement Learning"
+  about: AI agents that improve by writing notes on their own mistakes.
+  by: Shinn et al., 2023
+  link: https://arxiv.org/abs/2303.11366
+  now: true
+- title: "Thinking in 360°: Humanoid Visual Search in the Wild"
+  about: An AI that turns its head to look for things and find its way, in busy places like train stations.
+  by: Yu et al., 2025
+  link: https://arxiv.org/abs/2511.20351
+- title: "Harness VLA: Steering Frozen VLAs into Reliable Manipulation Primitives via Memory-Guided Agents"
+  about: A planner that remembers what worked, and only calls a trained robot policy for the tricky hands-on parts.
+  by: Zhang et al., 2026
+  link: https://arxiv.org/abs/2607.08448
+- title: Proprioceptive Sensing of Soft Tentacles with Model Based Reconstruction for Controller Optimization
+  about: A soft underwater tentacle that works out its own shape from pressure sensors inside it.
+  by: Vicari, Obayashi et al., 2023
+  link: https://arxiv.org/abs/2211.13536

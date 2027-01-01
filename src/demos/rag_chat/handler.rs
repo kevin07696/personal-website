@@ -186,7 +186,15 @@ mod tests {
 
     #[test]
     fn rejects_session_ids_that_could_alter_the_upstream_url() {
-        for id in ["", "../../admin", "..", "a/b", "a?all=true", "a#b", "%2e%2e"] {
+        for id in [
+            "",
+            "../../admin",
+            "..",
+            "a/b",
+            "a?all=true",
+            "a#b",
+            "%2e%2e",
+        ] {
             assert!(!is_valid_session_id(id), "should reject {id:?}");
         }
     }

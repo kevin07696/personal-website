@@ -1,455 +1,84 @@
+{% macro tool(name, href, hint) %}
+<a href="{{ href }}" data-hint="{{ name }}: {{ hint }}"{% if side.is_in(name) %} aria-current="true"{% endif %}><svg viewBox="0 0 28 28" aria-hidden="true">{{ caller() }}</svg>{{ name }}</a>
+{% endmacro -%}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-season="{{ crate::season::today() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Kevin Lam{% endblock %}</title>
+    <title>{{ page.title }}</title>
+    <meta name="description" content="{{ page.description }}">
+    <link rel="canonical" href="{{ page.url() }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Kevin Lam">
+    <meta property="og:title" content="{{ page.title }}">
+    <meta property="og:description" content="{{ page.description }}">
+    <meta property="og:url" content="{{ page.url() }}">
+    <meta property="og:image" content="{{ page.preview_url() }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
     <script>
-        // Set the saved theme before first paint so the page doesn't flash.
-        try{var s=localStorage.getItem('theme');if(s==='light'||s==='dark')document.documentElement.setAttribute('data-theme',s)}catch(e){}
+        // Before the first paint, so the page never flashes: a saved light or dark
+        // choice, and a season picked by hand, which lasts for the visit.
+        try {
+            const root = document.documentElement, theme = localStorage.getItem('theme'), season = sessionStorage.getItem('season');
+            if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+            if (season) root.dataset.season = season;
+        } catch (e) {}
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/intersect@3.x.x/dist/cdn.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <style>
-        :root {
-            --bg:         #f6f1e9;
-            --bg-hover:   #eee9df;
-            --border:     #ddd7cb;
-            --text:       #3b3832;
-            --text-mid:   #5c5850;
-            --text-light: #7d786e;
-            --heading:    #1a1815;
-            --green:      #3d7a52;
-            --link:       #2d5a3d;
-            --link-hover: #1c3d28;
-            --tag-bg:     #e6e0d4;
-            --tag-text:   #555047;
-            --pre-bg:     #1a1815;
-            --pre-text:   #d5cfc3;
-            --sans:       'IBM Plex Sans', Helvetica, Arial, sans-serif;
-            --serif:      'Crimson Pro', Georgia, serif;
-            --mono:       'JetBrains Mono', monospace;
-            --ease:       cubic-bezier(0.22, 0.61, 0.36, 1);
-        }
-
-        @media (prefers-color-scheme: dark) {
-            :root:not([data-theme="light"]) {
-                --bg:         #131210;
-                --bg-hover:   #1c1a16;
-                --border:     #2d2a24;
-                --text:       #b5b0a4;
-                --text-mid:   #9a9588;
-                --text-light: #6e6a60;
-                --heading:    #eae5da;
-                --green:      #6db87e;
-                --link:       #6db87e;
-                --link-hover: #8dd49c;
-                --tag-bg:     #242118;
-                --tag-text:   #9a9588;
-                --pre-bg:     #0a0908;
-                --pre-text:   #b5b0a4;
-            }
-        }
-
-        [data-theme="dark"] {
-            --bg:         #131210;
-            --bg-hover:   #1c1a16;
-            --border:     #2d2a24;
-            --text:       #b5b0a4;
-            --text-mid:   #9a9588;
-            --text-light: #6e6a60;
-            --heading:    #eae5da;
-            --green:      #6db87e;
-            --link:       #6db87e;
-            --link-hover: #8dd49c;
-            --tag-bg:     #242118;
-            --tag-text:   #9a9588;
-            --pre-bg:     #0a0908;
-            --pre-text:   #b5b0a4;
-        }
-
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-
-        body {
-            font-family: var(--sans);
-            font-weight: 400;
-            font-size: 1rem;
-            line-height: 1.6;
-            color: var(--text);
-            background: var(--bg);
-            -webkit-font-smoothing: antialiased;
-            transition: background 0.3s, color 0.3s;
-            overflow-x: hidden;
-        }
-
-        /* ── Nav — editorial, quiet ─────────── */
-        nav {
-            padding: 1.25rem 2rem;
-            display: flex;
-            align-items: center;
-            gap: 1.5rem;
-            animation: fadeIn 0.5s var(--ease) both;
-        }
-
-        .nav-name {
-            display: inline-flex;
-            align-items: center;
-            color: var(--heading);
-            text-decoration: none;
-            margin-right: auto;
-        }
-
-        .nav-logo {
-            width: 1.75rem;
-            height: 1.75rem;
-            display: block;
-        }
-
-        .nav-name:hover { opacity: 0.6; }
-
-        .nav-links {
-            display: flex;
-            gap: 1.25rem;
-            align-items: baseline;
-        }
-
-        .nav-links a {
-            color: var(--text-mid);
-            text-decoration: none;
-            font-size: 0.95rem;
-            font-weight: 400;
-            transition: color 0.15s;
-        }
-
-        .nav-links a:hover { color: var(--heading); }
-        .nav-links a.active { color: var(--heading); }
-
-        .nav-links a.nav-cta { color: var(--green); }
-        .nav-links a.nav-cta:hover { color: var(--link-hover); }
-
-        .theme-toggle {
-            background: none;
-            border: none;
-            color: var(--text-light);
-            font-size: 1rem;
-            cursor: pointer;
-            padding: 0;
-            line-height: 1;
-            transition: color 0.15s;
-        }
-
-        .theme-icon {
-            display: none;
-            width: 16px;
-            height: 16px;
-            vertical-align: middle;
-            transform: translateY(-1px);
-        }
-
-        .theme-toggle[data-state="auto"] .theme-icon--auto,
-        .theme-toggle[data-state="light"] .theme-icon--light,
-        .theme-toggle[data-state="dark"] .theme-icon--dark {
-            display: inline-block;
-        }
-
-        .theme-toggle:hover { color: var(--heading); }
-
-        /* ── Main ───────────────────────────── */
-        main {
-            max-width: 920px;
-            margin: 0 auto;
-            padding: 0 2rem 3rem;
-            animation: fadeUp 0.5s var(--ease) 0.05s both;
-        }
-
-        a { color: var(--link); text-decoration: none; }
-        a:hover { color: var(--link-hover); }
-
-        .back-link {
-            display: inline-block;
-            margin-bottom: 1rem;
-            color: var(--text-light);
-            font-size: 0.9rem;
-        }
-
-        .back-link:hover { color: var(--text); }
-
-        /* ── Article prose ──────────────────── */
-        .post-content {
-            font-family: var(--serif);
-            font-size: 1.2rem;
-            line-height: 1.9;
-            color: var(--text);
-        }
-
-        .post-content h2 {
-            font-family: var(--sans);
-            font-size: 1.1rem;
-            font-weight: 400;
-            color: var(--heading);
-            margin: 2rem 0 0.5rem;
-            letter-spacing: -0.02em;
-        }
-
-        .post-content h3 {
-            font-family: var(--sans);
-            font-size: 1rem;
-            font-weight: 400;
-            color: var(--heading);
-            margin: 1.5rem 0 0.4rem;
-        }
-
-        .post-content p { margin-bottom: 1rem; }
-        .post-content strong { color: var(--heading); font-weight: 500; }
-
-        .post-content code {
-            font-family: var(--mono);
-            font-size: 0.88em;
-            background: var(--tag-bg);
-            padding: 0.12rem 0.3rem;
-            border-radius: 3px;
-        }
-
-        .post-content pre {
-            background: var(--pre-bg);
-            color: var(--pre-text);
-            padding: 1rem 1.15rem;
-            border-radius: 5px;
-            overflow-x: auto;
-            margin-bottom: 1rem;
-            font-family: var(--mono);
-            font-size: 0.9rem;
-            line-height: 1.6;
-        }
-
-        .post-content pre code {
-            background: none; padding: 0; color: inherit; font-size: inherit;
-        }
-
-        .post-content ul, .post-content ol {
-            margin-bottom: 1rem;
-            padding-left: 1.25rem;
-        }
-
-        .post-content li { margin-bottom: 0.3rem; }
-        .post-content li strong { color: var(--heading); }
-
-        .post-content blockquote {
-            border-left: 2px solid var(--green);
-            padding-left: 1rem;
-            color: var(--text-mid);
-            margin-bottom: 1rem;
-        }
-
-        .empty-state {
-            padding: 3rem 0;
-            color: var(--text-light);
-            font-size: 1rem;
-        }
-
-        /* ── List items ─────────────────────── */
-        .home-list { list-style: none; }
-
-        .list-item a {
-            display: block;
-            color: inherit;
-            text-decoration: none;
-            padding: 0.6rem 0;
-        }
-
-        .list-item h2 {
-            font-size: 1.2rem;
-            font-weight: 400;
-            color: var(--heading);
-            line-height: 1.3;
-            margin-bottom: 0.3rem;
-        }
-
-        .list-item a:hover h2 { color: var(--green); }
-
-        .list-item-head {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 1rem;
-            margin-bottom: 0.3rem;
-        }
-
-        .list-item-head h2 { margin-bottom: 0; }
-
-        .list-dates {
-            color: var(--text-light);
-            font-size: 0.82rem;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-
-        .list-item p {
-            font-family: var(--serif);
-            color: var(--text-mid);
-            font-size: 1rem;
-            line-height: 1.6;
-            margin: 0 0 0.3rem;
-        }
-
-        .list-tags {
-            display: flex;
-            gap: 0.35rem;
-            flex-wrap: wrap;
-            margin-top: 0.3rem;
-        }
-
-        .list-tags span {
-            background: var(--tag-bg);
-            color: var(--tag-text);
-            padding: 0.1rem 0.4rem;
-            border-radius: 3px;
-            font-size: 0.8rem;
-            cursor: pointer;
-        }
-
-        .tag-filter {
-            display: flex;
-            gap: 0.4rem;
-            flex-wrap: wrap;
-            margin-bottom: 1rem;
-        }
-
-        .tag-filter button {
-            font-family: var(--sans);
-            background: none;
-            border: 1px solid var(--border);
-            color: var(--text-mid);
-            padding: 0.2rem 0.6rem;
-            border-radius: 3px;
-            font-size: 0.85rem;
-            cursor: pointer;
-            transition: color 0.15s, border-color 0.15s, background 0.15s;
-        }
-
-        .tag-filter button:hover {
-            color: var(--heading);
-            border-color: var(--heading);
-        }
-
-        .tag-filter button.active {
-            color: var(--bg);
-            background: var(--heading);
-            border-color: var(--heading);
-        }
-
-        .scroll-end {
-            text-align: center;
-            padding: 1rem 0;
-            color: var(--text-light);
-            font-size: 0.9rem;
-        }
-
-        @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(12px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-
-        [x-cloak] { display: none !important; }
-
-        /* pulldown-cmark renders each footnote definition as
-           <div><sup class="footnote-definition-label">N</sup><p>text</p></div>.
-           The <sup> superscripts the number and the <p> is block-level, so by
-           default the number sits alone above its reference text. Lay them out
-           as a single baseline-aligned row that reads like a normal numbered
-           reference list, while inline .footnote-reference markers stay raised. */
-        .footnote-definition {
-            display: flex;
-            gap: 0.4rem;
-            font-size: 0.9rem;
-            align-items: baseline;
-        }
-        .footnote-definition-label {
-            vertical-align: baseline;
-            font-size: inherit;
-            top: 0;
-            flex-shrink: 0;
-        }
-        .footnote-definition-label::after { content: "."; }
-        .footnote-definition p { margin: 0; }
-
-        @media (max-width: 600px) {
-            nav { padding: 1rem 1rem; gap: 1rem; }
-            .nav-links { gap: 0.75rem; }
-            main { padding: 0 1rem 2rem; }
-        }
-    </style>
+    <link rel="preload" href="/static/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ crate::assets::url("site.css") }}">
+    <script type="module" src="{{ crate::assets::url("site.js") }}"></script>
     {% block head %}{% endblock %}
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E text %7B font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 500; fill: %231a1815; %7D @media (prefers-color-scheme: dark) %7B text %7B fill: %23eae5da; %7D %7D%3C/style%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' font-size='18'%3EKL%3C/text%3E%3C/svg%3E">
 </head>
 <body>
-    <nav>
-        <a class="nav-name" href="/" aria-label="Kevin Lam — home">
-            <svg class="nav-logo" viewBox="0 0 32 32" aria-hidden="true">
-                <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle"
-                      font-family="'Helvetica Neue', Arial, sans-serif" font-weight="500"
-                      font-size="18" fill="currentColor">KL</text>
-            </svg>
-        </a>
-        <div class="nav-links">
-            <a href="/blog/list">Blog</a>
-            <a href="/projects/list">Projects</a>
-            <a class="nav-cta" href="https://cal.com/kevin-lam/30min" target="_blank" rel="noopener noreferrer">Schedule</a>
-            <button class="theme-toggle" data-state="auto" onclick="toggleTheme()" aria-label="Theme: auto">
-                <svg class="theme-icon theme-icon--auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9"/>
-                    <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>
-                </svg>
-                <svg class="theme-icon theme-icon--light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4"/>
-                    <line x1="12" y1="2" x2="12" y2="5"/>
-                    <line x1="12" y1="19" x2="12" y2="22"/>
-                    <line x1="2" y1="12" x2="5" y2="12"/>
-                    <line x1="19" y1="12" x2="22" y2="12"/>
-                    <line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/>
-                    <line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/>
-                    <line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/>
-                    <line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/>
-                </svg>
-                <svg class="theme-icon theme-icon--dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="currentColor"/>
-                </svg>
-            </button>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="bar" aria-label="Main">
+    <a class="logo" href="/" aria-label="Kevin Lam, home" data-hint="Home: back to the front page">
+        <svg viewBox="0 0 52 36" aria-hidden="true">
+            <path class="letters" d="M9 6V30M25 6L9 20M15 15L26 30M34 6V30H46"/>
+            <path class="points" d="M7.25 4.25h3.5v3.5h-3.5zM7.25 28.25h3.5v3.5h-3.5zM23.25 4.25h3.5v3.5h-3.5zM24.25 28.25h3.5v3.5h-3.5zM32.25 4.25h3.5v3.5h-3.5zM32.25 28.25h3.5v3.5h-3.5zM44.25 28.25h3.5v3.5h-3.5z"/>
+        </svg>
+    </a>
+    <div class="tools">
+        <span class="grip" aria-hidden="true"></span>
+        <button class="menu" type="button" aria-expanded="false" aria-controls="menu" data-hint="Menu: open the toolbar"><i aria-hidden="true"></i>Menu</button>
+        <div class="links" id="menu">
+            {% call tool("About", "/about", "who I am and how I got here") %}<path class="fill" d="M5 25a9 8 0 0 1 18 0z"/><circle cx="14" cy="9" r="5"/>{% endcall %}
+            {% call tool("Blog", "/blog/list", "read my posts") %}<path class="fill" d="M17 5l6 6L10 24H4v-6z"/><path d="M14 8l6 6M15 24h9"/>{% endcall %}
+            {% call tool("Projects", "/projects/list", "see everything I have built") %}<path class="fill" d="M14 3l10 5.5L14 14 4 8.5z"/><path d="M4 8.5v11L14 25V14M24 8.5v11L14 25"/>{% endcall %}
+            {% call tool("Papers", "/papers", "research I have written") %}<path d="M8 7H5v18h14v-3"/><path class="fill" d="M8 3h15v19H8z"/><path d="M12 7.5h7M11.5 12h3M11.5 15h3M11.5 18h3M17 12h3M17 15h3M17 18h3"/>{% endcall %}
+            {% call tool("Reading", "/reading", "papers I have been reading") %}<path class="fill" d="M14 7C11 5 7 4.5 3 5v17c4-.5 8 0 11 2z"/><path d="M14 7c3-2 7-2.5 11-2v17c-4-.5-8 0-11 2zM14 7v17"/>{% endcall %}
+            {% call tool("Resume", crate::assets::url("resume.pdf"), "open the PDF") %}<path class="fill" d="M17 3H7.5a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V8.5z"/><circle cx="14" cy="11" r="2.3"/><path d="M10 17a4 3.3 0 0 1 8 0M10 21h8"/>{% endcall %}
+            {% call tool("Schedule", "https://cal.com/kevin-lam/30min", "book a 30 minute chat") %}<path d="M4 6h20v18H4z"/><path class="fill" d="M4 6h20v5H4z"/><path d="M9 3v5M19 3v5M14 14.5V18l3 2"/>{% endcall %}
         </div>
+        <button class="theme" type="button" aria-label="Switch between light and dark" data-hint="Theme: switch between light and dark"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path class="fill" d="M14 4a10 10 0 0 1 0 20z"/></svg></button>
+    </div>
+</nav>
+
+<div class="sheet">
+    <nav class="side" aria-label="{% if side.section.is_some() %}Breadcrumb{% else %}Sections{% endif %}">
+        <a href="/" data-hint="Home: back to the front page"{% if side.at_home %} aria-current="page"{% endif %}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 8.5L9 2l7 6.5M4 7v9h10V7M7.5 16v-5h3v5"/></svg>Home</a>
+        {% for row in side.rows %}
+        <a class="depth-{{ row.depth }}{% if row.last %} last{% endif %}{% if row.passed %} passed{% endif %}" href="{{ row.href }}" data-hint="{{ row.hint }}"{% if row.current %} aria-current="page"{% endif %}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="{{ row.icon }}"/></svg>{{ row.name }}</a>
+        {% endfor %}
     </nav>
-    <main>
+    <main id="main" tabindex="-1">
         {% block content %}{% endblock %}
+        <svg class="axes" viewBox="0 0 84 84" aria-hidden="true"><path d="M26 58V20M26 58H64M26 58L10 74"/><path class="tips" d="M26 14l3.5 10h-7zM70 58l-10 3.5v-7zM5 79l4.6-9.5 4.9 4.9z"/><text x="26" y="10" text-anchor="middle">Y</text><text x="74" y="63">X</text><text x="15" y="83">Z</text></svg>
     </main>
-    <script>
-        var LABELS={auto:'Theme: auto',light:'Theme: light',dark:'Theme: dark'};
-        var NEXT={auto:'light',light:'dark',dark:'auto'};
-        function getTheme(){var t=localStorage.getItem('theme');return t in LABELS?t:'auto'}
-        function applyTheme(t){
-            if(t==='auto')document.documentElement.removeAttribute('data-theme');
-            else document.documentElement.setAttribute('data-theme',t);
-            var b=document.querySelector('.theme-toggle');
-            if(b){b.setAttribute('data-state',t);b.setAttribute('aria-label',LABELS[t]);}
-        }
-        function toggleTheme(){
-            var n=NEXT[getTheme()];
-            localStorage.setItem('theme',n);
-            applyTheme(n);
-        }
-        applyTheme(getTheme());
-        var mq=matchMedia('(prefers-color-scheme:dark)');
-        if(mq.addEventListener)mq.addEventListener('change',function(){if(getTheme()==='auto')applyTheme('auto')});
-        document.querySelectorAll('.nav-links a[href]').forEach(function(a){
-            var h=a.getAttribute('href');
-            if(h&&h.charAt(0)==='/'&&location.pathname.startsWith(h))a.classList.add('active');
-        });
-    </script>
+</div>
+
+<footer class="foot">
+    <span class="prompt">{% block prompt %}{% endblock %}</span>
+    <span class="readout">
+        <span class="hint" role="status"></span>
+        <span class="position" aria-hidden="true"></span>
+        <button class="season" type="button" data-hint="Season: see the next one"><i aria-hidden="true"><b></b><b></b><b></b></i><span class="hidden">Season: </span><span class="season-name"></span></button>
+    </span>
+</footer>
 </body>
 </html>

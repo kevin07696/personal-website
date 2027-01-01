@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block head %}<script type="module" src="{{ crate::assets::url("viewer.js") }}"></script>{% endblock %}
+{% block prompt %}About{% endblock %}
+
+{% macro strip(copy) %}
+<div class="set"{% if copy %} aria-hidden="true"{% endif %}>
+    {% for photo in about.photos %}
+    <button type="button" data-full="/static/images/about/{{ photo.name }}.webp" data-caption="{{ photo.caption }}" data-hint="{{ photo.caption }}" aria-label="{{ photo.caption }}: see it bigger"{% if copy %} tabindex="-1" data-copy{% endif %}><img src="/static/images/about/{{ photo.name }}-small.webp" alt="" width="400" height="300"></button>
+    {% endfor %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="about">
+    <img src="/static/images/profile/profile.jpg" width="660" height="660" alt="Kevin Lam in glasses, a navy suit and a burgundy paisley tie">
+    <div class="bio"><h1 class="hidden">About</h1>{{ body|safe }}</div>
+    <div class="strip">
+        {# The photos twice, so the strip can loop without a seam. #}
+        <div class="window"><div class="run">{{ strip(false) }}{{ strip(true) }}</div></div>
+        <button class="hold" type="button" aria-pressed="false" aria-label="Pause the moving photos" data-hint="Photos: stop or start moving"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="pause" d="M5 3v10M11 3v10"/><path class="resume" d="M4 2.5v11L13 8z"/></svg></button>
+    </div>
+</div>
+
+<h2 class="heading">Background</h2>
+<table class="background">
+    <thead><tr><th scope="col">Since</th><th scope="col">What</th><th scope="col">Where</th></tr></thead>
+    <tbody>{% for job in about.background %}<tr><td>{{ job.since }}</td><td>{{ job.what }}</td><td>{{ job.place|safe }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}

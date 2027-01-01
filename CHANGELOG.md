@@ -5,19 +5,43 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
-- AI Task Manager project page with a live, full-viewport embedded demo. The Spring Boot
-  app is proxied server-side from its authenticated Cloud Run deployment via a catch-all
-  route (`/demos/task-manager/*`) using the GCP metadata identity-token pattern. A new
-  `Demo::layout()` signal renders the iframe full-bleed above the project title and meta.
+- About, Papers and Reading pages. Papers are full web pages with a PDF to download.
+- Project logs: dated updates with moving sketches, photos and videos that open in a big view.
+- A window that takes a model apart: seven views, a parts list, and parts that name themselves
+  when you point at them. Models are in `content/models/` and `static/models/`.
+- New look on every page: a CAD-style toolbar, a drawing grid, a side list that shows where you
+  are, and a bottom bar with hints and the pointer position.
+- New homepage. Project sketches build into 3D parts when you point at them, and the photo turns
+  into a drawing. On a computer it all fits in one window. A project gets a sketch from `content/sketches/<slug>.svg` and
+  `static/sketches/<slug>.json`. The line under the name is in `content/headline.txt`.
+- Descriptions and link previews for every page, a sitemap and `robots.txt`.
+- Page tests: every page loads, and every link and file on it exists.
+- Browser tests (`tests/browser`): the windows, menus and hover effects, and accessibility on every
+  page in every season.
+- Short addresses such as `/projects` and `/blog` lead to the right page.
+- `scripts/videos.sh` shrinks videos, uploads them to the bucket and checks none are missing.
+- Optional `short_title` in frontmatter, for the side list.
+- Site colors that follow the seasons, with a light and a dark version of each. The server
+  works out the season from the real equinoxes and solstices (`src/season.rs`).
 - Content-parse regression test that loads the real `content/projects` directory, guarding
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
 ### Changed
+- Dates use jiff instead of chrono, which is no longer maintained.
+- Blog and project lists show everything on one page, so the tag filter and endless scroll are gone.
+- Alpine.js is served from the site and only loads on pages with a demo.
+- Videos come from `MEDIA_URL`, a storage bucket, instead of the repo.
+- Styles moved from the page template to `static/site.css`. Its address carries a version, so
+  a deploy never shows new pages with old styles.
+- The site font, Hanken Grotesk, is served from the site instead of Google Fonts.
 - Deploys now run from GitHub Actions (`.github/workflows/deploy.yml`) after the tests pass, using
   keyless Google sign-in. This replaces the Woodpecker pipeline.
 - Replaced the manual `deploy.sh` with the Woodpecker pipeline (`.woodpecker.yml`) as the
   deploy path. The deploy step now sets `TASK_MANAGER_API_URL` alongside `RAG_API_URL` in a
   single `--set-env-vars` flag (Cloud Run replaces the full env set per deploy).
+
+### Removed
+- AI Task Manager: its project page, demo and proxy. Its old address now goes to the project list.
 
 ### Fixed
 - Projects list rendered empty because `0003_ai-task-manager.md` had an unquoted YAML

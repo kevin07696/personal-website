@@ -1,0 +1,42 @@
+<dialog class="model" aria-label="{{ model.title }}: views, parts and wiring" data-files="/static/models/{{ model.slug }}" data-zones="{{ crate::assets::url(format!("models/{}/zones.json", model.slug)) }}">
+    <div class="model-head">
+        <h2>{{ model.title }}</h2>
+        <h3>Parts</h3>
+        <button type="button" class="close" data-hint="Close the window" autofocus>Close</button>
+    </div>
+    <div class="model-body">
+        <div class="stage">
+            <div class="pane solid">
+                {% for view in crate::library::MODEL_VIEWS %}
+                <img data-view="{{ view }}" alt="{{ model.title }}, {{ view }} view" width="900" height="1640">
+                {% endfor %}
+                <canvas width="1120" height="1120" aria-hidden="true"></canvas>
+                <span class="part-name" hidden></span>
+            </div>
+            <div class="pane wiring">
+                <img data-view="wire" alt="{{ model.wiring }}" width="2020" height="1630">
+                <span class="part-name" hidden></span>
+            </div>
+        </div>
+        <div class="parts" role="region" aria-label="Parts list" tabindex="0">
+            {% for group in model.groups %}
+            {% if let Some(name) = group.name %}<details name="parts"><summary data-hint="Parts: open or close this group"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg><span>{{ name }}</span><b>{{ group.parts.len() }}</b></summary>{% endif %}
+            <ul>
+                {% for part in group.parts %}
+                <li data-part="{{ part.number }}"><i>{{ part.number }}</i><span><span>{{ part.name }}</span><small>{{ part.detail }}</small></span><b>{% if let Some(count) = part.count %}×{{ count }}{% endif %}</b></li>
+                {% endfor %}
+            </ul>
+            {% if group.name.is_some() %}</details>{% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    <div class="views" role="group" aria-label="Views of {{ model.title|lower }}">
+            <button type="button" data-view="iso" aria-pressed="false" data-hint="View: isometric"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l8 4.5-8 4.5-8-4.5z"/><path class="fill" d="M4 7.5v9l8 4.5v-9zM20 7.5v9l-8 4.5v-9z"/></svg>Isometric</button>
+            <button type="button" data-view="front" aria-pressed="false" data-hint="View: front"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 7.5v9l8 4.5v-9z"/><path d="M12 3l8 4.5-8 4.5-8-4.5zM20 7.5v9l-8 4.5"/></svg>Front</button>
+            <button type="button" data-view="side" aria-pressed="false" data-hint="View: side"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M20 7.5v9l-8 4.5v-9z"/><path d="M12 3l8 4.5-8 4.5-8-4.5zM4 7.5v9l8 4.5"/></svg>Side</button>
+            <button type="button" data-view="back" aria-pressed="false" data-hint="View: back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5-8 4.5-8-4.5zM4 7.5v9l8 4.5 8-4.5v-9M12 12v9"/><path d="M9 7.5h7M13.5 5l2.5 2.5-2.5 2.5"/></svg>Back</button>
+            <button type="button" data-view="cut" aria-pressed="false" data-hint="View: cutaway"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 5h8v14H4z"/><path d="M12 2v20" stroke-dasharray="3 2.5"/><path d="M12 5h8v14h-8" opacity=".45"/></svg>Cutaway</button>
+            <button type="button" data-view="apart" aria-pressed="false" data-hint="View: apart"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M8 9h8v6H8z"/><path d="M6 4h12M6 20h12M12 7V4.5M12 17v2.5"/></svg>Apart</button>
+            <button type="button" data-view="wire" aria-pressed="false" data-hint="View: wiring"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 4h7v6H3zM14 14h7v6h-7z"/><path d="M6.5 10v4a3 3 0 0 0 3 3H14"/></svg>Wiring</button>
+    </div>
+</dialog>

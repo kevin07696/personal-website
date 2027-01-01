@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block head %}<script type="module" src="{{ crate::assets::url("sketch.js") }}"></script>{% endblock %}
+{% block prompt %}Point at a sketch to build it{% endblock %}
+
+{% block content %}
+<h1 class="hidden">Projects</h1>
+<div class="cards wide">
+    {% for project in projects %}
+    <a class="card" href="/projects/{{ project.slug }}" data-hint="{{ project.title }}: fully defined"{% if project.sketch.is_some() %} data-sketch="{{ crate::assets::url(format!("sketches/{}.json", project.slug)) }}"{% endif %}>
+        {% if let Some(sketch) = project.sketch %}{{ sketch|safe }}{% endif %}
+        <div>
+            <h2>{{ project.title }}</h2>
+            <p>{{ project.description }}</p>
+            <span class="tags">{{ project.tags }}</span>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% endblock %}

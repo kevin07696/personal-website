@@ -4,3 +4,10 @@
 
 # Temporary credentials written by the GitHub deploy workflow
 gha-creds-*.json
+
+# Videos live in the storage bucket, not in Git
+/static/videos/
+
+# Browser tests
+node_modules/
+test-results/

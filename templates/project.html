@@ -1,116 +1,81 @@
-{% extends "templates/detail.html" %}
+{% extends "base.html" %}
 
-{% block title %}{{ title }} | Projects{% endblock %}
-
-{% block detail_head %}
-<style>
-    .project-description {
-        font-family: var(--serif);
-        color: var(--text-mid);
-        line-height: 1.6;
-        font-size: 1.1rem;
-        margin-bottom: 0.65rem;
-    }
-
-    .project-link {
-        display: inline-block;
-        font-size: 0.9rem;
-        color: var(--text-mid);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-        text-decoration-color: var(--border);
-    }
-
-    .project-link:hover {
-        color: var(--heading);
-        text-decoration-color: var(--heading);
-    }
-
-    .related-posts {
-        margin-top: 2.5rem;
-        padding-top: 1.5rem;
-        border-top: 1px solid var(--border);
-    }
-
-    .related-posts h2 {
-        font-family: var(--sans);
-        font-size: 0.9rem;
-        font-weight: 400;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--text-light);
-        margin-bottom: 0.5rem;
-    }
-
-    .related-posts .list-item h2 {
-        font-size: 1.2rem;
-        font-family: inherit;
-        text-transform: none;
-        letter-spacing: normal;
-        color: var(--heading);
-    }
-
-    .demo-fullbleed {
-        position: relative;
-        left: 50%;
-        right: 50%;
-        margin-left: -50vw;
-        margin-right: -50vw;
-        width: 100vw;
-        margin-bottom: 2rem;
-    }
-</style>
+{% block head %}
+    <script type="module" src="{{ crate::assets::url("sketch.js") }}"></script>
+    <script type="module" src="{{ crate::assets::url("viewer.js") }}"></script>
+    {% if demo.is_some() %}<script defer src="{{ crate::assets::url("alpine.js") }}"></script>{% endif %}
+    {% if !log.is_empty() %}<script type="module" src="{{ crate::assets::url("duck.js") }}"></script>{% endif %}
+    {% if has_model %}<script type="module" src="{{ crate::assets::url("model.js") }}"></script>{% endif %}
 {% endblock %}
+{% block prompt %}Point at the sketch to build it{% endblock %}
 
-{% macro project_meta(title, description, link, tags) %}
-<div class="detail-header">
-    <h1>{{ title }}</h1>
-    <p class="project-description">{{ description }}</p>
-    {% if !link.is_empty() %}
-        <a class="project-link" href="{{ link }}" target="_blank" rel="noopener">View source &rarr;</a>
-    {% endif %}
-    {% if !tags.is_empty() %}
-    <div class="list-tags" style="margin-top: 0.5rem;">
-        {% for tag in tags %}<span>{{ tag }}</span>{% endfor %}
+{% block content %}
+{% let slug = &card.slug %}
+<header class="project-head">
+    <div class="card" data-hint="{{ card.title }}: fully defined"{% if card.sketch.is_some() %} data-sketch="{{ crate::assets::url(format!("sketches/{}.json", slug)) }}"{% endif %}>
+        {% if let Some(sketch) = card.sketch %}{{ sketch|safe }}{% endif %}
     </div>
-    {% endif %}
-</div>
-{% endmacro %}
+    <div>
+        <h1>{{ card.title }}</h1>
+        <p>{{ card.description }}</p>
+        <div class="actions">
+            {% if !link.is_empty() %}<a class="link" href="{{ link }}" data-hint="Source: read the code">View source</a>{% endif %}
+            {% if let Some(paper) = paper %}<a class="link" href="/papers/{{ paper }}" data-hint="Read the paper">Read the paper</a>{% endif %}
+            {% if !card.tags.is_empty() %}<span class="tags">{{ card.tags }}</span>{% endif %}
+        </div>
+    </div>
+</header>
 
-{% block detail_header %}
-{% if !demo_full_viewport %}
-    {{ project_meta(title, description, link, tags) }}
+{% if let Some(demo) = demo %}
+<h2 class="heading">Try it</h2>
+{{ demo|safe }}
 {% endif %}
-{% endblock %}
 
-{% block detail_body %}
-{% match demo_html %}
-    {% when Some with (html) %}
-        {% if demo_full_viewport %}
-            <div class="demo-fullbleed">{{ html|safe }}</div>
+<div class="text">{{ body|safe }}</div>
+
+{% for entry in log %}
+{% let update = &entry.update %}
+<section class="log-entry">
+    <div class="log-head">
+        {% if let Some(still) = &entry.still %}
+        {% if let Some(model) = &update.model %}
+        <button class="moving still picture open-model" type="button" aria-haspopup="dialog" aria-label="Open {{ model.title|lower }}: views, parts and wiring" data-hint="{{ model.title }}: take it apart">{{ still|safe }}<svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button>
         {% else %}
-            {{ html|safe }}
+        <div class="moving still">{{ still|safe }}</div>
         {% endif %}
-    {% when None %}
-{% endmatch %}
-
-{% if demo_full_viewport %}
-    {{ project_meta(title, description, link, tags) }}
-{% endif %}
-
-{% if !content.is_empty() %}
-    <div class="post-content">
-        {{ content|safe }}
+        {% else %}
+        <div class="moving" data-duck="{{ update.sketch }}" data-hint="Sketch: watch it move"><svg class="sketch" viewBox="0 0 300 232" aria-hidden="true"></svg></div>
+        {% endif %}
+        <div class="text">
+            <p class="date">{{ update.date }}</p>
+            <h2>{{ update.title }}</h2>
+            {{ entry.intro|safe }}
+            <p class="tags">{{ update.tools }}</p>
+        </div>
     </div>
-{% endif %}
-
-{% if !related_posts.is_empty() %}
-<section class="related-posts">
-    <h2>Related posts</h2>
-    <ul class="home-list">
-        {% let posts = related_posts %}
-        {% include "templates/_blog_items.html" %}
+    <div class="text">{{ entry.rest|safe }}</div>
+    {% if let Some(gallery) = &update.gallery %}
+    <h3>{{ gallery.title }}</h3>
+    <ul class="gallery{% if gallery.tall %} tall{% endif %}">
+        {% for item in &gallery.items %}
+        {% let image = format!("/static/images/projects/{}/{}.webp", slug, item.name) %}
+        <li>
+            {% if let Some(video) = &item.video %}
+            <button class="picture" type="button" data-full="{{ crate::assets::media() }}/{{ video }}.mp4" data-video{% if gallery.tall %} data-tall{% endif %} data-caption="{{ item.title }}" data-hint="Video: watch it big" aria-label="{{ item.title }}: watch the video"><img src="{{ image }}" alt="" loading="lazy"><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+            {% else %}
+            <button class="picture" type="button" data-full="{{ image }}"{% if gallery.tall %} data-tall{% endif %} data-caption="{{ item.title }}" data-hint="Photo: see it big" aria-label="{{ item.title }}: see the photo"><img src="{{ image }}" alt="{{ item.alt }}" loading="lazy"></button>
+            {% endif %}
+            <p><strong>{{ item.title }}</strong>{{ item.text }}</p>
+        </li>
+        {% endfor %}
     </ul>
+    {% endif %}
+    {% if let Some(model) = &update.model %}{% include "_model.html" %}{% endif %}
 </section>
+{% endfor %}
+
+{% if !posts.is_empty() %}
+<h2 class="heading">Related posts</h2>
+{% include "_post_rows.html" %}
 {% endif %}
 {% endblock %}

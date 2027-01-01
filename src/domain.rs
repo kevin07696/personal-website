@@ -1,12 +1,13 @@
-use chrono::{DateTime, Utc};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PublishStatus {
     pub is_published: bool,
-    pub published_at: Option<DateTime<Utc>>,
-    pub updated_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
+    pub published_at: Option<Timestamp>,
+    pub updated_at: Option<Timestamp>,
+    pub created_at: Timestamp,
 }
 
 impl PublishStatus {
@@ -14,8 +15,13 @@ impl PublishStatus {
     /// back to its created date when it has never been published. Used both
     /// for ordering lists newest-first and for the displayed published date,
     /// so the order a post sorts in matches the date it shows.
-    pub fn effective_date(&self) -> DateTime<Utc> {
+    pub fn effective_date(&self) -> Timestamp {
         self.published_at.unwrap_or(self.created_at)
+    }
+
+    /// The month a post came out, e.g. "May 2026", for short lists.
+    pub fn month(&self) -> String {
+        self.effective_date().strftime("%B %Y").to_string()
     }
 
     /// Reader-facing dates for a post: the published date (falling back to
@@ -26,22 +32,37 @@ impl PublishStatus {
         let published = self.effective_date();
         let updated = self
             .updated_at
-            .filter(|u| u.date_naive() > published.date_naive());
+            .filter(|updated| day(*updated) > day(published));
         (
-            published.format("%B %-d, %Y").to_string(),
-            updated.map(|u| u.format("%B %-d, %Y").to_string()),
+            published.strftime("%B %-d, %Y").to_string(),
+            updated.map(|u| u.strftime("%B %-d, %Y").to_string()),
         )
     }
+}
+
+/// The calendar day, in UTC.
+fn day(moment: Timestamp) -> Date {
+    moment.to_zoned_datetime(TimeZone::UTC).date()
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Project {
     pub slug: String,
     pub title: String,
+    /// A shorter name for the side list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_title: Option<String>,
+    /// One line, for the cards and the top of the project page.
     pub description: String,
     #[serde(default, skip)]
     pub content: String,
+    /// The source code, if it's public.
+    #[serde(default)]
     pub link: String,
+    /// The slug of the paper about this project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper: Option<String>,
+    #[serde(default)]
     pub image_url: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -55,6 +76,9 @@ pub struct Project {
 pub struct BlogPost {
     pub slug: String,
     pub title: String,
+    /// A shorter name for the side list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_title: Option<String>,
     #[serde(default, skip)]
     pub content: String,
     pub image_url: Option<String>,
@@ -67,6 +91,9 @@ pub struct BlogPost {
 pub struct PostSummary {
     pub slug: String,
     pub title: String,
+    /// A shorter name for the side list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_title: Option<String>,
     pub image_url: Option<String>,
     pub tags: Vec<String>,
     #[serde(flatten)]
@@ -108,16 +135,19 @@ impl HasPublishStatus for PostSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use jiff::civil::date;
 
-    fn at(y: i32, m: u32, d: u32) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(y, m, d, 12, 0, 0).unwrap()
+    fn at(y: i16, m: i8, d: i8) -> Timestamp {
+        let noon = date(y, m, d)
+            .at(12, 0, 0, 0)
+            .to_zoned_datetime(TimeZone::UTC);
+        noon.unwrap().timestamp()
     }
 
     fn status(
-        created: DateTime<Utc>,
-        published: Option<DateTime<Utc>>,
-        updated: Option<DateTime<Utc>>,
+        created: Timestamp,
+        published: Option<Timestamp>,
+        updated: Option<Timestamp>,
     ) -> PublishStatus {
         PublishStatus {
             is_published: published.is_some(),
