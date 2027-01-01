@@ -1,7 +1,8 @@
 //! The side list: where you are, plus one level down.
 //!
-//! The homepage lists the sections. A page in a section shows the path to it
-//! and everything beside it, so the list stays short however big the site gets.
+//! The homepage lists the projects and papers it shows, and nothing else. A page
+//! in a section shows the path to it and everything beside it. Either way the
+//! list stays short however big the site gets.
 
 /// The parts of the site in the toolbar and the side list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,6 +93,8 @@ pub struct Row {
     pub depth: u8,
     /// The last row at its depth, where the connecting line stops.
     pub last: bool,
+    /// A page whose section has another one below it, so that line runs past.
+    pub passed: bool,
     /// The page you are on.
     pub current: bool,
 }
@@ -105,8 +108,21 @@ pub struct SideList {
 }
 
 impl SideList {
-    /// Every section, for the homepage.
-    pub fn home() -> Self {
+    /// The projects and papers shown on the homepage.
+    pub fn home(projects: Vec<Child>, papers: Vec<Child>) -> Self {
+        let mut rows = vec![section_row(Section::Projects, false, false)];
+        rows.extend(child_rows(Section::Projects, projects, None, true));
+        rows.push(section_row(Section::Papers, true, false));
+        rows.extend(child_rows(Section::Papers, papers, None, false));
+        Self {
+            section: None,
+            rows,
+            at_home: true,
+        }
+    }
+
+    /// Every section, for a page that isn't in any of them.
+    pub fn lost() -> Self {
         let last = Section::ALL.len() - 1;
         let rows = Section::ALL
             .iter()
@@ -116,35 +132,14 @@ impl SideList {
         Self {
             section: None,
             rows,
-            at_home: true,
-        }
-    }
-
-    /// Every section again, for a page that isn't in any of them.
-    pub fn lost() -> Self {
-        Self {
             at_home: false,
-            ..Self::home()
         }
     }
 
     /// A section's own page, or the page at `current` inside it.
     pub fn section(section: Section, children: Vec<Child>, current: Option<&str>) -> Self {
-        let (icon, action) = section.child();
-        let count = children.len();
         let mut rows = vec![section_row(section, true, current.is_none())];
-        rows.extend(children.into_iter().enumerate().map(|(i, child)| {
-            let subject = child.title.split(':').next().unwrap_or_default();
-            Row {
-                hint: format!("{subject}: {action}"),
-                current: current == Some(child.href.as_str()),
-                name: child.short_title.unwrap_or(child.title),
-                href: child.href,
-                icon,
-                depth: 2,
-                last: i + 1 == count,
-            }
-        }));
+        rows.extend(child_rows(section, children, current, false));
         Self {
             section: Some(section),
             rows,
@@ -158,6 +153,30 @@ impl SideList {
     }
 }
 
+/// Rows for the pages inside a section. `passed` says another section follows.
+fn child_rows(
+    section: Section,
+    children: Vec<Child>,
+    current: Option<&str>,
+    passed: bool,
+) -> impl Iterator<Item = Row> {
+    let (icon, action) = section.child();
+    let count = children.len();
+    children.into_iter().enumerate().map(move |(i, child)| {
+        let subject = child.title.split(':').next().unwrap_or_default();
+        Row {
+            hint: format!("{subject}: {action}"),
+            current: current == Some(child.href.as_str()),
+            name: child.short_title.unwrap_or(child.title),
+            href: child.href,
+            icon,
+            depth: 2,
+            last: i + 1 == count,
+            passed,
+        }
+    })
+}
+
 fn section_row(section: Section, last: bool, current: bool) -> Row {
     Row {
         href: section.href().to_string(),
@@ -166,6 +185,7 @@ fn section_row(section: Section, last: bool, current: bool) -> Row {
         icon: section.icon(),
         depth: 1,
         last,
+        passed: false,
         current,
     }
 }
@@ -202,13 +222,26 @@ mod tests {
     }
 
     #[test]
-    fn home_lists_only_the_sections() {
-        let list = SideList::home();
+    fn home_lists_the_projects_and_papers_it_shows() {
+        let list = SideList::home(children(), children());
+        assert_eq!(
+            names(&list),
+            ["Projects", "One", "Two", "Papers", "One", "Two"]
+        );
+        assert!(list.at_home && list.rows.iter().all(|row| !row.current));
+        // The line from Projects down to Papers runs past the projects only.
+        let passed: Vec<bool> = list.rows.iter().map(|row| row.passed).collect();
+        assert_eq!(passed, [false, true, true, false, false, false]);
+    }
+
+    #[test]
+    fn a_lost_page_lists_the_sections() {
+        let list = SideList::lost();
         assert_eq!(
             names(&list),
             ["About", "Projects", "Blog", "Papers", "Reading"]
         );
-        assert!(list.rows.iter().all(|row| row.depth == 1 && !row.current));
+        assert!(!list.at_home);
     }
 
     #[test]

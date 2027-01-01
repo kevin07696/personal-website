@@ -31,6 +31,20 @@ document.addEventListener('focusout', () => show(null));
 // On touch screens, sketch.js says which drawing is in view.
 document.addEventListener('hint', (e) => { hint.textContent = e.detail; });
 
+// Point at a page in the side list and its entry on this page lights up, and the
+// other way round. sketch.js also builds the sketch of a card that lights up.
+for (const row of document.querySelectorAll('.side a:not([aria-current])')) {
+    const entry = [...sheet.querySelectorAll('.card, .entry')].find((a) => a.href === row.href);
+    if (!entry || !canHover) continue;
+    for (const [from, to] of [[row, entry], [entry, row]]) {
+        const light = (on) => () => { to.classList.toggle('lit', on); to.dispatchEvent(new CustomEvent('lit', { detail: on })); };
+        from.addEventListener('pointerenter', light(true));
+        from.addEventListener('pointerleave', light(false));
+        from.addEventListener('focus', light(true));
+        from.addEventListener('blur', light(false));
+    }
+}
+
 // The phone menu closes on Escape, a tap outside it, or a tap on a link.
 const open = (on) => menu.setAttribute('aria-expanded', on);
 menu.addEventListener('click', () => open(menu.getAttribute('aria-expanded') !== 'true'));

@@ -64,6 +64,7 @@ if (touch) {
         card.addEventListener('pointerleave', () => build(card, card.matches(':focus-visible')));
         card.addEventListener('focus', () => { if (card.matches(':focus-visible')) build(card, true); });
         card.addEventListener('blur', () => build(card, false));
+        card.addEventListener('lit', (e) => build(card, e.detail));
         // Moving across the card turns the part a little.
         card.addEventListener('pointermove', (e) => {
             const s = sketches.get(card), box = card.getBoundingClientRect();

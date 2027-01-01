@@ -52,7 +52,7 @@
     <nav class="side" aria-label="{% if side.section.is_some() %}Breadcrumb{% else %}Sections{% endif %}">
         <a href="/" data-hint="Home: back to the front page"{% if side.at_home %} aria-current="page"{% endif %}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 8.5L9 2l7 6.5M4 7v9h10V7M7.5 16v-5h3v5"/></svg>Home</a>
         {% for row in side.rows %}
-        <a class="depth-{{ row.depth }}{% if row.last %} last{% endif %}" href="{{ row.href }}" data-hint="{{ row.hint }}"{% if row.current %} aria-current="page"{% endif %}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="{{ row.icon }}"/></svg>{{ row.name }}</a>
+        <a class="depth-{{ row.depth }}{% if row.last %} last{% endif %}{% if row.passed %} passed{% endif %}" href="{{ row.href }}" data-hint="{{ row.hint }}"{% if row.current %} aria-current="page"{% endif %}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="{{ row.icon }}"/></svg>{{ row.name }}</a>
         {% endfor %}
     </nav>
     <main id="main" tabindex="-1">

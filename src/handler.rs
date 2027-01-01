@@ -79,18 +79,15 @@ struct HomeTemplate {
 const FRONT_PAGE_ITEMS: usize = 3;
 
 pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
-    let projects = state.project_repo.list_published().unwrap_or_default();
+    let mut projects = state.project_repo.list_published().unwrap_or_default();
+    projects.truncate(FRONT_PAGE_ITEMS);
     let mut papers = library::papers().unwrap_or_default();
     papers.truncate(FRONT_PAGE_ITEMS);
 
     render(&HomeTemplate {
-        side: SideList::home(),
+        side: SideList::home(project_links(&projects), paper_links(&papers)),
         headline: fs::read_to_string("content/headline.txt").unwrap_or_default(),
-        projects: projects
-            .iter()
-            .take(FRONT_PAGE_ITEMS)
-            .map(ProjectCard::from)
-            .collect(),
+        projects: projects.iter().map(ProjectCard::from).collect(),
         papers,
     })
 }
@@ -210,14 +207,19 @@ pub async fn handle_blogpost(
 
 // ── Projects ───────────────────────────────────────
 
-/// The side list for a page in Projects. `current` is the address of the open project.
-fn projects_side(projects: &[Project], current: Option<&str>) -> SideList {
-    let children = projects.iter().map(|project| Child {
+/// The projects as side list rows.
+fn project_links(projects: &[Project]) -> Vec<Child> {
+    let link = |project: &Project| Child {
         href: format!("/projects/{}", project.slug),
         title: project.title.clone(),
         short_title: project.short_title.clone(),
-    });
-    SideList::section(Section::Projects, children.collect(), current)
+    };
+    projects.iter().map(link).collect()
+}
+
+/// The side list for a page in Projects. `current` is the address of the open project.
+fn projects_side(projects: &[Project], current: Option<&str>) -> SideList {
+    SideList::section(Section::Projects, project_links(projects), current)
 }
 
 #[derive(Template)]
@@ -297,13 +299,18 @@ pub async fn handle_project(
 
 // ── Papers and reading ─────────────────────────────
 
-fn papers_side(papers: &[Paper], current: Option<&str>) -> SideList {
-    let children = papers.iter().map(|paper| Child {
+/// The papers as side list rows.
+fn paper_links(papers: &[Paper]) -> Vec<Child> {
+    let link = |paper: &Paper| Child {
         href: format!("/papers/{}", paper.slug),
         title: paper.short_title.clone(),
         short_title: None,
-    });
-    SideList::section(Section::Papers, children.collect(), current)
+    };
+    papers.iter().map(link).collect()
+}
+
+fn papers_side(papers: &[Paper], current: Option<&str>) -> SideList {
+    SideList::section(Section::Papers, paper_links(papers), current)
 }
 
 #[derive(Template)]
