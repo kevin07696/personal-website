@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 230">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+    <!-- The logo for browser tabs. Four units are one pixel at the smallest size, so its edges stay sharp. -->
     <style>.k { fill: #161f1b } @media (prefers-color-scheme: dark) { .k { fill: #feecd4 } }</style>
-    <path class="k" d="M0 40H30V82.8L72.2 40H113.8L41.8 115L113.8 190H72.2L30 147.2V190H0z"/>
-    <path fill="#c55347" d="M128 40H162V156H230V190H128z"/>
+    <path class="k" d="M4 32H52V40H33L52 64H39L28 50L17 64H4L23 40H4z"/>
+    <path class="k" d="M44 0H60V4H48V12H60V16H44z"/>
+    <path fill="#c55347" d="M24 4H44V12H32V28H24z"/>
 </svg>

@@ -1,6 +1,6 @@
 {# My initials as a robot arm on a desk: the K lies on its side, and the L stands on it upside down. -#}
 <svg viewBox="-80 -142 192 244" aria-hidden="true">
             <path class="gripper" d="M77 -119L88 -133H105M77 -119L88 -105H105"/><circle class="gripper" cx="75" cy="-119" r="8"/>
-            <path class="k" d="M75 -15V15H31L75 57.2V98.8L0 26.8L-75 98.8V57.2L-31 15H-75V-15z"/>
+            <path class="k" d="M-75 -15H75V15H9L75 96H36L0 51.5L-36 96H-75L-9 15H-75z"/>
             <path class="l" d="M-15 -25V-134H65V-104H15V-25z"/>
         </svg>
