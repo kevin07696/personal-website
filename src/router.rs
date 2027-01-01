@@ -19,8 +19,22 @@ use crate::handler::{
 /// rather than indefinitely.
 const STATIC_CACHE: HeaderValue = HeaderValue::from_static("public, max-age=86400");
 
+/// Addresses people type or still have from before, and where they lead.
+const SHORTCUTS: [(&str, &str); 9] = [
+    ("/projects", "/projects/list"),
+    ("/projects/", "/projects/list"),
+    ("/blog", "/blog/list"),
+    ("/blog/", "/blog/list"),
+    ("/papers/", "/papers"),
+    ("/about/", "/about"),
+    ("/reading/", "/reading"),
+    ("/resume", "/static/resume.pdf"),
+    // Retired.
+    ("/projects/ai-task-manager", "/projects/list"),
+];
+
 pub fn create_app(state: Arc<AppState>) -> Router {
-    let app = Router::new()
+    let mut app = Router::new()
         .route("/", get(handle_home))
         .route("/about", get(handle_about))
         .route("/papers", get(handle_list_papers))
@@ -31,12 +45,10 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .route("/blog/list", get(handle_list_posts))
         .route("/blog/{slug}", get(handle_blogpost))
         .route("/projects/list", get(handle_list_projects))
-        // Retired. People may still have the old link.
-        .route(
-            "/projects/ai-task-manager",
-            get(|| async { Redirect::permanent("/projects/list") }),
-        )
         .route("/projects/{slug}", get(handle_project));
+    for (from, to) in SHORTCUTS {
+        app = app.route(from, get(move || async move { Redirect::permanent(to) }));
+    }
 
     let static_files = SetResponseHeader::if_not_present(
         ServeDir::new("static"),
@@ -151,11 +163,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_retired_project_goes_to_the_project_list() {
-        let request = Request::get("/projects/ai-task-manager").body(Body::empty());
-        let response = create_app(site()).oneshot(request.unwrap()).await.unwrap();
-        assert_eq!(response.status(), StatusCode::PERMANENT_REDIRECT);
-        assert_eq!(response.headers()[header::LOCATION], "/projects/list");
+    async fn shortcuts_lead_to_pages_that_exist() {
+        let app = create_app(site());
+        for (from, to) in SHORTCUTS {
+            let request = Request::get(from).body(Body::empty()).unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::PERMANENT_REDIRECT, "{from}");
+            assert_eq!(response.headers()[header::LOCATION], to);
+            assert_eq!(get_page(&app, to).await.0, StatusCode::OK, "{to}");
+        }
     }
 
     #[tokio::test]
