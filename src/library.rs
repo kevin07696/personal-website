@@ -8,8 +8,8 @@
 use std::fs;
 use std::path::Path;
 
-use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, Error};
+use serde::{Deserialize, Deserializer};
 
 use crate::adapter::{read_entry, read_sorted_entries};
 use crate::port::RepositoryError;
@@ -70,6 +70,9 @@ pub struct Update {
     /// Which moving sketch sits beside it. See `static/duck.js`.
     pub sketch: String,
     pub gallery: Option<Gallery>,
+    /// A 3D model to take apart, from `content/models/`. Its sketch opens it.
+    #[serde(default, deserialize_with = "model_by_name")]
+    pub model: Option<Model>,
     #[serde(skip)]
     pub body: String,
 }
@@ -95,13 +98,59 @@ pub struct GalleryItem {
     pub alt: String,
 }
 
+/// The still views of a model, one picture each, beside its wiring drawing.
+pub const MODEL_VIEWS: [&str; 6] = ["iso", "front", "side", "back", "cut", "apart"];
+
+/// Something to look at from every side and take apart. Its pictures, and the
+/// outlines you can point at, are in `static/models/<slug>/`.
+#[derive(Deserialize)]
+pub struct Model {
+    #[serde(skip)]
+    pub slug: String,
+    pub title: String,
+    /// What the wiring drawing shows, for people who can't see it.
+    pub wiring: String,
+    pub groups: Vec<PartGroup>,
+}
+
+#[derive(Deserialize)]
+pub struct PartGroup {
+    pub name: Option<String>,
+    pub parts: Vec<Part>,
+}
+
+#[derive(Deserialize)]
+pub struct Part {
+    /// Its number in the list and on the outlines, counted from 1.
+    #[serde(skip)]
+    pub number: usize,
+    pub name: String,
+    pub detail: String,
+    pub count: Option<u16>,
+}
+
+pub fn model(slug: &str) -> Result<Model, RepositoryError> {
+    let mut model: Model = read_yaml(&format!("content/models/{slug}.yaml"))?;
+    model.slug = slug.to_string();
+    let parts = model.groups.iter_mut().flat_map(|group| &mut group.parts);
+    for (i, part) in parts.enumerate() {
+        part.number = i + 1;
+    }
+    Ok(model)
+}
+
+fn model_by_name<'de, D: Deserializer<'de>>(name: D) -> Result<Option<Model>, D::Error> {
+    let slug = String::deserialize(name)?;
+    model(&slug).map(Some).map_err(D::Error::custom)
+}
+
 pub fn reading() -> Result<Vec<Reading>, RepositoryError> {
-    let list = fs::read_to_string("content/reading.yaml")?;
-    yaml_serde::from_str(&list).map_err(|err| {
-        RepositoryError::InOut(std::io::Error::other(format!(
-            "content/reading.yaml: {err}"
-        )))
-    })
+    read_yaml("content/reading.yaml")
+}
+
+fn read_yaml<T: DeserializeOwned>(path: &str) -> Result<T, RepositoryError> {
+    yaml_serde::from_str(&fs::read_to_string(path)?)
+        .map_err(|err| RepositoryError::InOut(std::io::Error::other(format!("{path}: {err}"))))
 }
 
 pub fn about() -> Result<About, RepositoryError> {
@@ -186,5 +235,23 @@ mod tests {
             }
         }
         assert!(updates("no-such-project").unwrap().is_empty());
+    }
+
+    #[test]
+    fn models_have_every_picture_and_their_outlines_name_real_parts() {
+        for file in fs::read_dir("content/models").unwrap().flatten() {
+            let path = file.path();
+            let model = model(path.file_stem().unwrap().to_str().unwrap()).unwrap();
+            let files = format!("static/models/{}", model.slug);
+            for picture in MODEL_VIEWS.iter().chain(&["wire", "sheet"]) {
+                exists(&format!("{files}/{picture}.webp"));
+            }
+            let parts: usize = model.groups.iter().map(|group| group.parts.len()).sum();
+            let zones = fs::read_to_string(format!("{files}/zones.json")).unwrap();
+            for zone in zones.split("[").filter(|zone| zone.contains(",\"M")) {
+                let part: usize = zone.split(',').next().unwrap().parse().unwrap();
+                assert!((1..=parts).contains(&part), "no part {part}");
+            }
+        }
     }
 }

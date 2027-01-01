@@ -256,6 +256,8 @@ struct ProjectTemplate {
     demo: Option<&'static str>,
     body: String,
     log: Vec<LogEntry>,
+    /// Whether the log has a model to take apart, which needs its own script.
+    has_model: bool,
     posts: Vec<PostRow>,
 }
 
@@ -270,7 +272,7 @@ pub async fn handle_project(
     let mut posts = state.blog_repo.list_published().unwrap_or_default();
     posts.retain(|post| post.tags.contains(&slug));
 
-    let log = library::updates(&slug)
+    let log: Vec<LogEntry> = library::updates(&slug)
         .unwrap_or_default()
         .into_iter()
         .map(|update| {
@@ -291,6 +293,7 @@ pub async fn handle_project(
         paper: project.paper,
         demo: project.demo.and_then(|demo| state.demos.render(&demo)),
         body: markdown_to_html(&project.content),
+        has_model: log.iter().any(|entry| entry.update.model.is_some()),
         log,
         posts: post_rows(&posts, &projects),
     })

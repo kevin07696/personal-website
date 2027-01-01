@@ -6,6 +6,7 @@
     <script type="module" src="{{ crate::assets::url("viewer.js") }}"></script>
     {% if demo.is_some() %}<script defer src="{{ crate::assets::url("alpine.js") }}"></script>{% endif %}
     {% if !log.is_empty() %}<script type="module" src="{{ crate::assets::url("duck.js") }}"></script>{% endif %}
+    {% if has_model %}<script type="module" src="{{ crate::assets::url("model.js") }}"></script>{% endif %}
 {% endblock %}
 {% block prompt %}Point at the sketch to build it{% endblock %}
 
@@ -38,7 +39,11 @@
 <section class="log-entry">
     <div class="log-head">
         {% if let Some(still) = &entry.still %}
+        {% if let Some(model) = &update.model %}
+        <button class="moving still picture open-model" type="button" aria-haspopup="dialog" aria-label="Open {{ model.title|lower }}: views, parts and wiring" data-hint="{{ model.title }}: take it apart">{{ still|safe }}<svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+        {% else %}
         <div class="moving still">{{ still|safe }}</div>
+        {% endif %}
         {% else %}
         <div class="moving" data-duck="{{ update.sketch }}" data-hint="Sketch: watch it move"><svg class="sketch" viewBox="0 0 300 232" aria-hidden="true"></svg></div>
         {% endif %}
@@ -66,6 +71,7 @@
         {% endfor %}
     </ul>
     {% endif %}
+    {% if let Some(model) = &update.model %}{% include "templates/_model.html" %}{% endif %}
 </section>
 {% endfor %}
 

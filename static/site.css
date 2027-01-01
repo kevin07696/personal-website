@@ -535,6 +535,104 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
 .viewer button:hover { background: var(--accent); color: var(--on-accent); }
 .viewer button:focus-visible { outline-offset: -4px; }
 
+/* ── Taking a model apart ───────────── */
+.open-model:not(:hover, :focus-visible) { border-color: transparent; }
+.open-model .sketch { width: auto; margin: 0 auto; }
+.open-model svg.play { width: 76px; height: 76px; margin: -38px; background: none; opacity: .3; transition: opacity .2s; }
+.open-model .play path { fill: var(--line); stroke: none; }
+.open-model:is(:hover, :focus-visible) svg.play { opacity: .75; }
+
+.model {
+    --tall: min(760px, 100vh - 140px);
+    width: min(1240px, 100vw - 32px);
+    max-width: none;
+    max-height: calc(100vh - 32px);
+    margin: auto;
+    border: 1.5px solid var(--ink);
+    background: var(--page);
+    color: var(--ink);
+}
+.model::backdrop { background: #000000c7; }
+.model-head { display: grid; grid-template-columns: minmax(0, 1fr) 220px 100px; background: var(--bar); color: var(--on-bar); }
+.model .model-head :is(h2, h3) { margin: 0; padding: 0 16px; font-size: 18px; line-height: 46px; font-weight: 600; }
+.model .close { min-height: 46px; border-left: 1.5px solid #00000026; }
+.model .close:hover { background: #ffffff59; }
+.model :focus-visible { outline-offset: -4px; }
+
+/* The pictures are drawn for a light sheet, so in the dark it stays fairly light. */
+.model-body {
+    --paper: light-dark(var(--page), color-mix(in srgb, var(--ink) 55%, #fff));
+    --ruled: light-dark(var(--grid), color-mix(in srgb, var(--accent) 22%, transparent));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    background: linear-gradient(var(--ruled) 1px, transparent 1px), linear-gradient(90deg, var(--ruled) 1px, transparent 1px), var(--paper);
+    background-size: 24px 24px;
+    color: #16181c;
+}
+.stage { display: grid; place-items: center; height: var(--tall); overflow: hidden; }
+.pane { position: relative; }
+.pane > :is(img, svg) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.pane > [data-view]:not(.shown) { visibility: hidden; }
+.solid { height: 100%; aspect-ratio: 900 / 1640; }
+.wiring { display: none; width: min(100%, var(--tall) * 1.239); aspect-ratio: 2020 / 1630; }
+.model[data-view="wire"] .solid { display: none; }
+.model[data-view="wire"] .wiring { display: block; }
+.solid canvas { position: absolute; left: -41.11%; top: 0; width: 182.22%; height: 100%; visibility: hidden; }
+.model[data-view="moving"] canvas { visibility: visible; }
+
+.ghost { opacity: 0; pointer-events: none; }
+.ghost :is(path, circle) { fill: none !important; stroke: var(--line); stroke-width: 9; stroke-linecap: round; }
+.filling .ghost { animation: fade .9s .25s both reverse; }
+.filling .shown { animation: fade .9s .25s both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+.zone { fill: transparent; cursor: pointer; }
+.zone.lit { fill: color-mix(in srgb, var(--accent) 30%, transparent); stroke: #16181c; stroke-width: 5; stroke-linejoin: round; }
+.wiring .zone.lit { stroke-width: 7; }
+.outline g { pointer-events: none; stroke: #16181c; stroke-width: 2.4; fill: #fff; }
+.outline text { fill: #16181c; stroke: none; font: 600 34px var(--font); text-anchor: middle; }
+.part-name { position: absolute; z-index: 1; padding: 4px 10px; background: #16181c; color: #fff; font-size: 16px; line-height: 1.4; white-space: pre; pointer-events: none; }
+.part-name[hidden] { display: none; }
+
+.parts { align-self: start; max-height: calc(var(--tall) - 32px); margin: 16px 16px 16px 0; overflow-y: auto; border: 1.5px solid var(--line); background: var(--paper); }
+.parts ul { list-style: none; }
+.parts :is(li, summary) { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 44px; padding: 5px 12px 5px 8px; font-size: 16px; line-height: 1.3; }
+.parts :is(li + li, ul + *, details + *, details ul) { border-top: 1.5px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.parts summary { font-weight: 600; cursor: pointer; list-style: none; }
+.parts summary::-webkit-details-marker { display: none; }
+.parts summary:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.parts summary svg { width: 16px; height: 16px; justify-self: center; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.parts [open] summary svg { transform: rotate(90deg); }
+.parts i { font-style: normal; text-align: center; }
+.parts b { font-weight: 500; }
+.parts small { display: block; font-size: 14px; }
+.parts .lit { background: var(--accent); color: var(--on-accent); }
+
+.views { display: grid; grid-template-columns: repeat(7, 1fr); background: var(--tool); color: var(--on-tool); }
+.views button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 0 6px; font-size: 16px; box-shadow: 0 0 0 .75px color-mix(in srgb, var(--on-tool) 30%, transparent); }
+.views button:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.views [aria-pressed="true"], .views [aria-pressed="true"]:hover { background: var(--accent); color: var(--on-accent); }
+.views svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.views .fill { fill: color-mix(in srgb, currentColor 32%, transparent); }
+
+@media (max-width: 900px) {
+    .model { --tall: 60vh; width: 100vw; max-height: 100vh; max-height: 100dvh; border: 0; }
+    .model[open] { display: flex; flex-direction: column; }
+    .model-head { position: sticky; top: 0; z-index: 2; grid-template-columns: minmax(0, 1fr) 96px; }
+    .model .model-head h3 { display: none; }
+    .model-body { grid-template-columns: minmax(0, 1fr); }
+    .parts { max-height: none; margin: 0 12px 16px; }
+    .views { position: sticky; bottom: 0; z-index: 2; grid-template-columns: repeat(4, 1fr); }
+    .views button { flex-direction: column; gap: 2px; min-height: 60px; padding: 4px 2px; font-size: 14px; }
+    /* The wiring is wide, so it scrolls sideways at a readable size. */
+    .model[data-view="wire"] .stage { place-items: center start; overflow-x: auto; }
+    .wiring { width: calc(var(--tall) * 1.239); }
+    .outline text { font-size: 44px; }
+    .outline .number { r: 36px; }
+}
+@media (max-height: 620px) { .model { --tall: max(300px, 100vh - 140px); } }
+@media (prefers-reduced-motion: reduce) { .filling :is(.ghost, .shown) { animation: none; } }
+
 /* ── About ──────────────────────────── */
 .about { display: grid; grid-template: auto 1fr / 240px minmax(0, 1fr); gap: 16px 40px; align-items: start; }
 .about > img { display: block; width: 100%; height: auto; }

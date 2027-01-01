@@ -7,10 +7,12 @@ All notable changes to this project are documented in this file.
 ### Added
 - About, Papers and Reading pages. Papers are full web pages with a PDF to download.
 - Project logs: dated updates with moving sketches, photos and videos that open in a big view.
+- A window that takes a model apart: seven views, a parts list, and parts that name themselves
+  when you point at them. Models are in `content/models/` and `static/models/`.
 - New look on every page: a CAD-style toolbar, a drawing grid, a side list that shows where you
   are, and a bottom bar with hints and the pointer position.
 - New homepage. Project sketches build into 3D parts when you point at them, and the photo turns
-  into a drawing. A project gets a sketch from `content/sketches/<slug>.svg` and
+  into a drawing. On a computer it all fits in one window. A project gets a sketch from `content/sketches/<slug>.svg` and
   `static/sketches/<slug>.json`. The line under the name is in `content/headline.txt`.
 - Optional `short_title` in frontmatter, for the side list.
 - Site colors that follow the seasons, with a light and a dark version of each. The server

@@ -69,6 +69,8 @@ Detailed writeup in markdown below the frontmatter.
 
 A project can have a log of dated updates. Add numbered files to `content/updates/<project-slug>/`, and the newest shows first. The first paragraph sits beside the sketch, and an optional `gallery` shows photos or videos in a row. Copy an existing file to start.
 
+An update can also open a model to take apart. Put its parts list in `content/models/<name>.yaml`, its pictures and part outlines in `static/models/<name>/`, and add `model: <name>` to the update.
+
 ### Papers, reading and About
 
 - `content/papers/NNNN_<slug>.html`: a paper as HTML, with its PDF in `static/papers/`

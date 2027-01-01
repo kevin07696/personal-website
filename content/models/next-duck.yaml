@@ -1,0 +1,41 @@
+# The next duck: what its window shows. The pictures and the outlines you can
+# point at are in static/models/next-duck/.
+title: The next duck
+wiring: >-
+  The wiring drawing. The battery goes through a plug, a 10 amp fuse and a switch into a
+  four-way cable. That cable feeds the head, the left leg, the right leg and a 5 volt
+  converter. The converter powers the Orange Pi, which sends data to the servo board. The
+  servo board sends it on to three chains of five servos: head, left leg and right leg.
+# Parts are numbered from 1 in this order, and the outlines use those numbers.
+# A group without a name shows its parts straight away.
+groups:
+  - parts:
+      - { name: Servo, detail: Feetech HD-1910, count: 15 }
+  - name: Electronics
+    parts:
+      - { name: Computer, detail: Orange Pi Zero 3W, count: 1 }
+      - { name: Servo board, detail: Waveshare Bus Servo Adapter, count: 1 }
+      - { name: Camera, detail: "InnoMaker U20CAM, USB", count: 1 }
+      - { name: Distance sensor, detail: VL53L0X, count: 1 }
+      - { name: Microphone, detail: INMP441, count: 1 }
+      - { name: Speaker amplifier, detail: MAX98357A, count: 1 }
+      - { name: Speaker, detail: "8 Ω, 2 W", count: 1 }
+      - { name: Motion sensor, detail: BNO055, count: 1 }
+  - name: Power
+    parts:
+      - { name: Battery, detail: "2S LiPo, 2200 mAh", count: 1 }
+      - { name: Fuse and holder, detail: 10 A blade, count: 1 }
+      - { name: Power switch, detail: "XT60 in-line, 20 A", count: 1 }
+      - { name: 5 V converter, detail: "UBEC, 5 A", count: 1 }
+      - { name: Capacitor, detail: "1000 µF, 25 V", count: 2 }
+      - { name: Battery alarm, detail: Beeps when the battery is low, count: 1 }
+      - { name: Cables and plugs, detail: "XT60, XT30 and servo plugs" }
+  - name: Printed parts
+    parts:
+      - { name: Shells, detail: Printed in PLA }
+      - { name: Brackets and legs, detail: Printed in PLA }
+      - { name: "Beak, eye and feet", detail: Printed in PLA }
+      - { name: Soles and beak pads, detail: Printed in soft TPU }
+      - { name: Battery bay and door, detail: Printed in PETG }
+  - parts:
+      - { name: Screws, detail: "M2, self-tapping", count: 120 }
