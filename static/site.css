@@ -1,3 +1,12 @@
+/* Hanken Grotesk, served from here so no page waits on another site. */
+@font-face {
+    font-family: 'Hanken Grotesk';
+    src: url('/static/fonts/hanken-grotesk.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
 :root {
     --bg:         #f6f1e9;
     --bg-hover:   #eee9df;
@@ -13,9 +22,9 @@
     --tag-text:   #555047;
     --pre-bg:     #1a1815;
     --pre-text:   #d5cfc3;
-    --sans:       'IBM Plex Sans', Helvetica, Arial, sans-serif;
-    --serif:      'Crimson Pro', Georgia, serif;
-    --mono:       'JetBrains Mono', monospace;
+    --sans:       'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+    --serif:      var(--sans);
+    --mono:       ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     --ease:       cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
@@ -59,7 +68,7 @@
 
 body {
     font-family: var(--sans);
-    font-weight: 400;
+    font-weight: 500;
     font-size: 1rem;
     line-height: 1.6;
     color: var(--text);
