@@ -14,6 +14,8 @@ All notable changes to this project are documented in this file.
 - New homepage. Project sketches build into 3D parts when you point at them, and the photo turns
   into a drawing. On a computer it all fits in one window. A project gets a sketch from `content/sketches/<slug>.svg` and
   `static/sketches/<slug>.json`. The line under the name is in `content/headline.txt`.
+- Current events on the homepage: a dated log that shows as many events as fit. On smaller screens
+  it slides up from the bottom bar. The events are in `content/events.yaml`.
 - Descriptions and link previews for every page, a sitemap and `robots.txt`.
 - Page tests: every page loads, and every link and file on it exists.
 - Browser tests (`tests/browser`): the windows, menus and hover effects, and accessibility on every
