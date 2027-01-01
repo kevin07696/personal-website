@@ -108,11 +108,8 @@ pub struct GalleryItem {
 }
 
 /// The views of a model that you can turn, and what to call them.
-pub const MODEL_VIEWS: [(&str, &str); 3] = [
-    ("solid", "solid"),
-    ("cut", "cut in half"),
-    ("apart", "apart"),
-];
+pub const MODEL_VIEWS: [(&str, &str); 3] =
+    [("solid", "solid"), ("cut", "cut open"), ("apart", "apart")];
 
 /// How many pictures go around a model in each view: `solid0.avif`, a
 /// larger `solid0-large.avif` for zooming in, and so on.

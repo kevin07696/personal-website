@@ -1,4 +1,4 @@
-// The window that takes a model apart. It's solid, cut in half or apart, and each
+// The window that takes a model apart. It's solid, cut open or apart, and each
 // has twelve pictures around it, so you can turn it. 36 frames go between solid
 // and apart. Parts name themselves when you point at them, and every picture
 // zooms in.
