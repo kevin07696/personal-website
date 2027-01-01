@@ -10,8 +10,8 @@ use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeader;
 
 use crate::handler::{
-    AppState, handle_blogpost, handle_home, handle_list_posts, handle_list_projects,
-    handle_not_found, handle_project,
+    AppState, handle_about, handle_blogpost, handle_home, handle_list_papers, handle_list_posts,
+    handle_list_projects, handle_not_found, handle_paper, handle_project, handle_reading,
 };
 
 /// Static files keep the same URL when they change, so cache for a day
@@ -21,6 +21,10 @@ const STATIC_CACHE: HeaderValue = HeaderValue::from_static("public, max-age=8640
 pub fn create_app(state: Arc<AppState>) -> Router {
     let app = Router::new()
         .route("/", get(handle_home))
+        .route("/about", get(handle_about))
+        .route("/papers", get(handle_list_papers))
+        .route("/papers/{slug}", get(handle_paper))
+        .route("/reading", get(handle_reading))
         .route("/blog/list", get(handle_list_posts))
         .route("/blog/{slug}", get(handle_blogpost))
         .route("/projects/list", get(handle_list_projects))

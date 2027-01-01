@@ -1,0 +1,9 @@
+{% extends "templates/base.html" %}
+
+{% block title %}Blog | Kevin Lam{% endblock %}
+{% block prompt %}Blog{% endblock %}
+
+{% block content %}
+<h1 class="hidden">Blog</h1>
+{% include "templates/_post_rows.html" %}
+{% endblock %}

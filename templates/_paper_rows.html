@@ -1,0 +1,5 @@
+<div class="entries">
+    {% for paper in papers %}
+    <a class="entry" href="/papers/{{ paper.slug }}" data-hint="Read the paper"><span class="when">{{ paper.year }}</span><span class="what"><strong>{{ paper.title }}</strong><span>{{ paper.summary }}</span></span></a>
+    {% endfor %}
+</div>

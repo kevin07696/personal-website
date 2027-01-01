@@ -5,18 +5,23 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- About, Papers and Reading pages. Papers are full web pages with a PDF to download.
+- Project logs: dated updates with moving sketches, photos and videos that open in a big view.
 - New look on every page: a CAD-style toolbar, a drawing grid, a side list that shows where you
   are, and a bottom bar with hints and the pointer position.
 - New homepage. Project sketches build into 3D parts when you point at them, and the photo turns
   into a drawing. A project gets a sketch from `content/sketches/<slug>.svg` and
   `static/sketches/<slug>.json`. The line under the name is in `content/headline.txt`.
-- Optional `short_title` (for the side list) and `summary` (for project cards) in frontmatter.
+- Optional `short_title` in frontmatter, for the side list.
 - Site colors that follow the seasons, with a light and a dark version of each. The server
   works out the season from the real equinoxes and solstices (`src/season.rs`).
 - Content-parse regression test that loads the real `content/projects` directory, guarding
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
 ### Changed
+- Blog and project lists show everything on one page, so the tag filter and endless scroll are gone.
+- Alpine.js is served from the site and only loads on pages with a demo.
+- Videos come from `MEDIA_URL`, a storage bucket, instead of the repo.
 - Styles moved from the page template to `static/site.css`. Its address carries a version, so
   a deploy never shows new pages with old styles.
 - The site font, Hanken Grotesk, is served from the site instead of Google Fonts.

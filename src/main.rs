@@ -3,6 +3,7 @@ mod assets;
 mod demos;
 mod domain;
 mod handler;
+mod library;
 mod port;
 mod router;
 mod season;

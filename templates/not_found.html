@@ -1,10 +1,16 @@
 {% extends "templates/base.html" %}
 
-{% block title %}Page not found{% endblock %}
+{% block title %}Page not found | Kevin Lam{% endblock %}
 
 {% block content %}
-<div class="empty-state">
-    <h1>Page not found</h1>
-    <p>That page doesn't exist. <a href="/">Go home</a>, or browse the <a href="/blog/list">blog</a> and <a href="/projects/list">projects</a>.</p>
+<div class="lost">
+    <svg viewBox="0 0 420 210" aria-hidden="true">
+        <path d="M70 40v80H30l40-80M70 120v40M26 120h66M165 40h60v120h-60z"/>
+        <path class="dashed" d="M320 40v80h-40l40-80M320 120v40M276 120h66"/>
+        <path class="measure" d="M26 190h316M26 183v14M342 183v14"/>
+        <rect x="150" y="178" width="68" height="24"/><text x="184" y="196" text-anchor="middle">404</text>
+    </svg>
+    <h1 class="title">Page not found</h1>
+    <p>That page isn’t in the drawing. <a href="/" data-hint="Home: back to the front page">Go home</a>, or browse the <a href="/blog/list" data-hint="Blog: read my posts">blog</a> and <a href="/projects/list" data-hint="Projects: see everything I have built">projects</a>.</p>
 </div>
 {% endblock %}

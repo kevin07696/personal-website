@@ -9,7 +9,15 @@ const canHover = matchMedia('(hover: hover)').matches;
 const keep = (store, key, value) => { try { store.setItem(key, value); } catch (e) { /* Private windows may refuse. */ } };
 
 // Point at anything, or tab to it, and the bottom bar says what it does.
-const show = (target) => { hint.textContent = target?.closest?.('[data-hint]')?.dataset.hint ?? ''; };
+const show = (target) => {
+    const el = target?.closest?.('[data-hint], a');
+    hint.textContent = !el ? '' : el.dataset.hint ?? describe(el);
+};
+// Links written in Markdown don't carry a hint, so say where they go.
+const describe = (link) => {
+    if (link.hash && link.pathname === location.pathname) return 'Reference: jump to the source';
+    return link.host === location.host ? 'Open the page' : 'Link: open ' + (link.host || link.pathname);
+};
 if (canHover) {
     document.addEventListener('pointerover', (e) => show(e.target));
     document.addEventListener('pointerleave', () => show(null));

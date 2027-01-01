@@ -1,0 +1,13 @@
+{% extends "templates/base.html" %}
+
+{% block title %}Reading | Kevin Lam{% endblock %}
+{% block prompt %}Reading{% endblock %}
+
+{% block content %}
+<h1 class="hidden">Reading list</h1>
+<div class="entries">
+    {% for paper in papers %}
+    <a class="entry{% if paper.now %} now{% endif %}" href="{{ paper.link }}" data-hint="Open the paper"><span class="when">{% if paper.now %}Reading now{% else %}Read{% endif %}</span><span class="what"><strong>{{ paper.title }}</strong><span>{{ paper.about }}</span></span><span class="by">{{ paper.by }}</span></a>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -31,9 +31,7 @@
 </section>
 
 <section>
-    <div class="section-head"><h2>Blog</h2><a href="/blog/list" data-hint="Blog: read my posts">View all</a></div>
-    {% for post in posts %}
-    <a class="post-row" href="/blog/{{ post.slug }}" data-hint="Read the post"><span>{{ post.title }}</span><time datetime="{{ post.status.effective_date().format("%Y-%m") }}">{{ post.status.month() }}</time></a>
-    {% endfor %}
+    <div class="section-head"><h2>Papers</h2><a href="/papers" data-hint="Papers: research I have written">View all</a></div>
+    {% include "templates/_paper_rows.html" %}
 </section>
 {% endblock %}

@@ -39,17 +39,6 @@ impl PublishStatus {
     }
 }
 
-/// A short demo clip. `name` is the file stem in `static/videos/`, written by
-/// `scripts/encode-video.sh`. Width and height reserve space on the page so
-/// nothing jumps when the video loads.
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Video {
-    pub name: String,
-    pub width: u32,
-    pub height: u32,
-    pub caption: String,
-}
-
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Project {
     pub slug: String,
@@ -57,20 +46,22 @@ pub struct Project {
     /// A shorter name for the side list.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub short_title: Option<String>,
-    /// One line for the project cards. The description is used without it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub summary: Option<String>,
+    /// One line, for the cards and the top of the project page.
     pub description: String,
     #[serde(default, skip)]
     pub content: String,
+    /// The source code, if it's public.
+    #[serde(default)]
     pub link: String,
+    /// The slug of the paper about this project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper: Option<String>,
+    #[serde(default)]
     pub image_url: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
     pub demo: Option<String>,
-    #[serde(default)]
-    pub video: Option<Video>,
     #[serde(flatten)]
     pub status: PublishStatus,
 }

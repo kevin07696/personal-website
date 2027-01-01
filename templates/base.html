@@ -19,8 +19,6 @@
     <link rel="preload" href="/static/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ crate::assets::url("site.css") }}">
     <script type="module" src="{{ crate::assets::url("site.js") }}"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/intersect@3.x.x/dist/cdn.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     {% block head %}{% endblock %}
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E text %7B font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 500; fill: %231a1815; %7D @media (prefers-color-scheme: dark) %7B text %7B fill: %23eae5da; %7D %7D%3C/style%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' font-size='18'%3EKL%3C/text%3E%3C/svg%3E">
 </head>
@@ -52,7 +50,7 @@
 
 <div class="sheet">
     <nav class="side" aria-label="{% if side.section.is_some() %}Breadcrumb{% else %}Sections{% endif %}">
-        <a href="/" data-hint="Home: back to the front page"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.5l7 3.8v7.4l-7 3.8-7-3.8V5.3zM2 5.3L9 9l7-3.7M9 9v7.5"/></svg>Kevin Lam</a>
+        <a href="/" data-hint="Home: back to the front page"{% if side.at_home %} aria-current="page"{% endif %}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 8.5L9 2l7 6.5M4 7v9h10V7M7.5 16v-5h3v5"/></svg>Home</a>
         {% for row in side.rows %}
         <a class="depth-{{ row.depth }}{% if row.last %} last{% endif %}" href="{{ row.href }}" data-hint="{{ row.hint }}"{% if row.current %} aria-current="page"{% endif %}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="{{ row.icon }}"/></svg>{{ row.name }}</a>
         {% endfor %}

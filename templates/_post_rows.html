@@ -1,0 +1,5 @@
+<div class="entries">
+    {% for post in posts %}
+    <a class="entry" href="{{ post.href }}" data-hint="{{ post.title.split(':').next().unwrap_or_default() }}: read the post"><span class="when">{{ post.month }}</span><span class="what"><strong>{{ post.title }}</strong><span>{{ post.tags }}</span></span></a>
+    {% endfor %}
+</div>

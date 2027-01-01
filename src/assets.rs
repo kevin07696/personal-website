@@ -1,5 +1,6 @@
 //! Links to static files that change when the files do.
 
+use std::env;
 use std::fmt::Display;
 use std::fs;
 use std::hash::{DefaultHasher, Hasher};
@@ -14,6 +15,15 @@ static VERSION: LazyLock<String> = LazyLock::new(|| version(Path::new("static"))
 /// The address of a file in `static/`, e.g. `site.css` is `/static/site.css?v=1a2b3c4d`.
 pub fn url(file: impl Display) -> String {
     format!("/static/{file}?v={}", *VERSION)
+}
+
+/// Where videos are served from. They are too big for the repo, so `MEDIA_URL`
+/// points at the storage bucket on the live site. Without it, they come from
+/// `static/videos/`, which Git ignores.
+pub fn media() -> &'static str {
+    static MEDIA: LazyLock<String> =
+        LazyLock::new(|| env::var("MEDIA_URL").unwrap_or_else(|_| "/static/videos".to_string()));
+    &MEDIA
 }
 
 fn version(dir: &Path) -> String {

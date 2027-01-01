@@ -2,50 +2,21 @@ use std::fs;
 use std::sync::Arc;
 
 use askama::Template;
-use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
-use serde::Deserialize;
 
 use crate::demos::DemoRegistry;
-use crate::domain::{BlogPost, PostSummary, Project, Video};
+use crate::domain::{BlogPost, PostSummary, Project};
+use crate::library::{self, About, Paper, Reading, Update};
 use crate::port::PublishedReader;
-use crate::service::markdown_to_html;
+use crate::service::{markdown_inline, markdown_to_html, split_intro};
 use crate::side::{Child, Section, SideList};
-
-/// True when the request is an in-page `fetch()` (tag filter or infinite
-/// scroll) that wants only the list-item fragment, signalled by the
-/// `X-Requested-With: fetch` header the client sets. A direct browser
-/// navigation lacks the header and so receives the full styled page,
-/// even when it carries a `?tag=` or `?page=` query.
-fn is_fragment_request(headers: &HeaderMap) -> bool {
-    headers
-        .get("x-requested-with")
-        .is_some_and(|v| v == "fetch")
-}
-
-// ── Shared ─────────────────────────────────────────
 
 pub struct AppState {
     pub blog_repo: Box<dyn PublishedReader<BlogPost, PostSummary>>,
     pub project_repo: Box<dyn PublishedReader<Project, Project>>,
     pub demos: Arc<DemoRegistry>,
-}
-
-#[derive(Deserialize)]
-pub struct Pagination {
-    #[serde(default = "default_page")]
-    page: u16,
-    #[serde(default = "default_size")]
-    size: u16,
-    tag: Option<String>,
-}
-
-fn default_page() -> u16 {
-    1
-}
-fn default_size() -> u16 {
-    10
 }
 
 fn render<T: Template>(template: &T) -> Html<String> {
@@ -56,6 +27,8 @@ fn render<T: Template>(template: &T) -> Html<String> {
     )
 }
 
+// ── Not found ──────────────────────────────────────
+
 #[derive(Template)]
 #[template(path = "templates/not_found.html")]
 struct NotFoundTemplate {
@@ -64,250 +37,31 @@ struct NotFoundTemplate {
 
 pub async fn handle_not_found() -> Response {
     let page = NotFoundTemplate {
-        side: SideList::home(),
+        side: SideList::lost(),
     };
     (StatusCode::NOT_FOUND, render(&page)).into_response()
 }
 
-/// The side list for a page in Blog. `current` is the address of the open post.
-fn blog_side(state: &AppState, current: Option<&str>) -> SideList {
-    let posts = state
-        .blog_repo
-        .list_published(1, u16::MAX, None)
-        .unwrap_or_default();
-    let children = posts
-        .into_iter()
-        .map(|post| Child {
-            href: format!("/blog/{}", post.slug),
-            title: post.title,
-            short_title: post.short_title,
-        })
-        .collect();
-    SideList::section(Section::Blog, children, current)
-}
+// ── Home ───────────────────────────────────────────
 
-/// The side list for a page in Projects. `current` is the address of the open project.
-fn projects_side(state: &AppState, current: Option<&str>) -> SideList {
-    let projects = state
-        .project_repo
-        .list_published(1, u16::MAX, None)
-        .unwrap_or_default();
-    let children = projects
-        .into_iter()
-        .map(|project| Child {
-            href: format!("/projects/{}", project.slug),
-            title: project.title,
-            short_title: project.short_title,
-        })
-        .collect();
-    SideList::section(Section::Projects, children, current)
-}
-
-// ── Blog list ──────────────────────────────────────
-
-#[derive(Template)]
-#[template(path = "templates/blog_list.html")]
-struct ListPostTemplate {
-    side: SideList,
-    posts: Vec<PostSummary>,
-    tags: Arc<Vec<String>>,
-}
-
-#[derive(Template)]
-#[template(path = "templates/_blog_items.html")]
-struct BlogItemsFragment {
-    posts: Vec<PostSummary>,
-}
-
-pub async fn handle_list_posts(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Query(params): Query<Pagination>,
-) -> Html<String> {
-    // AJAX requests get the requested page as a fragment. A full-page
-    // request always renders page 1 so the server-rendered content matches
-    // where the client's infinite scroll begins, regardless of any ?page=
-    // in a directly-navigated URL.
-    if is_fragment_request(&headers) {
-        let posts = state
-            .blog_repo
-            .list_published(params.page, params.size, params.tag.as_deref())
-            .unwrap_or_default();
-        return render(&BlogItemsFragment { posts });
-    }
-
-    let posts = state
-        .blog_repo
-        .list_published(1, params.size, params.tag.as_deref())
-        .unwrap_or_default();
-    let tags = state.blog_repo.tags();
-    render(&ListPostTemplate {
-        side: blog_side(&state, None),
-        posts,
-        tags,
-    })
-}
-
-// ── Blog detail ────────────────────────────────────
-
-#[derive(Template)]
-#[template(path = "templates/blog_post.html")]
-struct BlogPostTemplate {
-    side: SideList,
-    back_url: String,
-    back_label: String,
-    title: String,
-    image_url: Option<String>,
-    content: String,
-    tags: Vec<String>,
-    published: String,
-    updated: Option<String>,
-}
-
-pub async fn handle_blogpost(
-    State(state): State<Arc<AppState>>,
-    Path(slug): Path<String>,
-) -> Response {
-    let post = match state.blog_repo.get_published(&slug) {
-        Ok(post) => post,
-        Err(_) => return handle_not_found().await,
-    };
-
-    let (published, updated) = post.status.display_dates();
-
-    render(&BlogPostTemplate {
-        side: blog_side(&state, Some(&format!("/blog/{slug}"))),
-        back_url: "/blog/list".to_string(),
-        back_label: "posts".to_string(),
-        title: post.title,
-        image_url: post.image_url,
-        content: markdown_to_html(&post.content),
-        tags: post.tags,
-        published,
-        updated,
-    })
-    .into_response()
-}
-
-// ── Project list ───────────────────────────────────
-
-#[derive(Template)]
-#[template(path = "templates/project_list.html")]
-struct ListProjectTemplate {
-    side: SideList,
-    projects: Vec<Project>,
-    tags: Arc<Vec<String>>,
-}
-
-#[derive(Template)]
-#[template(path = "templates/_project_items.html")]
-struct ProjectItemsFragment {
-    projects: Vec<Project>,
-}
-
-pub async fn handle_list_projects(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Query(params): Query<Pagination>,
-) -> Html<String> {
-    // AJAX requests get the requested page as a fragment. A full-page
-    // request always renders page 1 so the server-rendered content matches
-    // where the client's infinite scroll begins, regardless of any ?page=
-    // in a directly-navigated URL.
-    if is_fragment_request(&headers) {
-        let projects = state
-            .project_repo
-            .list_published(params.page, params.size, params.tag.as_deref())
-            .unwrap_or_default();
-        return render(&ProjectItemsFragment { projects });
-    }
-
-    let projects = state
-        .project_repo
-        .list_published(1, params.size, params.tag.as_deref())
-        .unwrap_or_default();
-    let tags = state.project_repo.tags();
-    render(&ListProjectTemplate {
-        side: projects_side(&state, None),
-        projects,
-        tags,
-    })
-}
-
-// ── Project detail ─────────────────────────────────
-
-#[derive(Template)]
-#[template(path = "templates/project.html")]
-struct ProjectTemplate {
-    side: SideList,
-    back_url: String,
-    back_label: String,
-    title: String,
-    image_url: Option<String>,
-    description: String,
-    content: String,
-    link: String,
-    tags: Vec<String>,
-    demo_html: Option<&'static str>,
-    video: Option<Video>,
-    related_posts: Vec<PostSummary>,
-}
-
-pub async fn handle_project(
-    State(state): State<Arc<AppState>>,
-    Path(slug): Path<String>,
-) -> Response {
-    let project = match state.project_repo.get_published(&slug) {
-        Ok(project) => project,
-        Err(_) => return handle_not_found().await,
-    };
-
-    let related_posts = state
-        .blog_repo
-        .list_published(1, 100, Some(&slug))
-        .unwrap_or_default();
-
-    let demo_html = project
-        .demo
-        .as_deref()
-        .and_then(|slug| state.demos.render(slug));
-
-    render(&ProjectTemplate {
-        side: projects_side(&state, Some(&format!("/projects/{slug}"))),
-        back_url: "/projects/list".to_string(),
-        back_label: "projects".to_string(),
-        title: project.title,
-        image_url: project.image_url,
-        description: project.description,
-        content: markdown_to_html(&project.content),
-        link: project.link,
-        tags: project.tags,
-        demo_html,
-        video: project.video,
-        related_posts,
-    })
-    .into_response()
-}
-
-// ── Profile ────────────────────────────────────────
-
-/// A project as it appears in a row of sketches.
+/// A project as it appears beside its sketch.
 pub struct ProjectCard {
     pub slug: String,
     pub title: String,
-    pub summary: String,
+    pub description: String,
+    pub tags: String,
     /// The flat drawing shown before anyone points at it, as SVG.
     pub sketch: Option<String>,
 }
 
-impl From<Project> for ProjectCard {
-    fn from(project: Project) -> Self {
-        let sketch = fs::read_to_string(format!("content/sketches/{}.svg", project.slug)).ok();
+impl From<&Project> for ProjectCard {
+    fn from(project: &Project) -> Self {
         Self {
-            sketch,
-            summary: project.summary.unwrap_or(project.description),
-            title: project.title,
-            slug: project.slug,
+            slug: project.slug.clone(),
+            title: project.title.clone(),
+            description: project.description.clone(),
+            tags: project.tags.join(", "),
+            sketch: fs::read_to_string(format!("content/sketches/{}.svg", project.slug)).ok(),
         }
     }
 }
@@ -318,26 +72,285 @@ struct HomeTemplate {
     side: SideList,
     headline: String,
     projects: Vec<ProjectCard>,
-    posts: Vec<PostSummary>,
+    papers: Vec<Paper>,
 }
 
-/// How many projects and posts the homepage shows before "View all".
-const FRONT_PAGE_ITEMS: u16 = 3;
+/// How many projects and papers the homepage shows before "View all".
+const FRONT_PAGE_ITEMS: usize = 3;
 
 pub async fn handle_home(State(state): State<Arc<AppState>>) -> Html<String> {
-    let projects = state
-        .project_repo
-        .list_published(1, FRONT_PAGE_ITEMS, None)
-        .unwrap_or_default();
-    let posts = state
-        .blog_repo
-        .list_published(1, FRONT_PAGE_ITEMS, None)
-        .unwrap_or_default();
+    let projects = state.project_repo.list_published().unwrap_or_default();
+    let mut papers = library::papers().unwrap_or_default();
+    papers.truncate(FRONT_PAGE_ITEMS);
 
     render(&HomeTemplate {
         side: SideList::home(),
         headline: fs::read_to_string("content/headline.txt").unwrap_or_default(),
-        projects: projects.into_iter().map(ProjectCard::from).collect(),
-        posts,
+        projects: projects
+            .iter()
+            .take(FRONT_PAGE_ITEMS)
+            .map(ProjectCard::from)
+            .collect(),
+        papers,
+    })
+}
+
+// ── About ──────────────────────────────────────────
+
+#[derive(Template)]
+#[template(path = "templates/about.html")]
+struct AboutTemplate {
+    side: SideList,
+    about: About,
+    body: String,
+}
+
+pub async fn handle_about() -> Html<String> {
+    let mut about = library::about().unwrap_or_default();
+    for job in &mut about.background {
+        job.place = markdown_inline(&job.place);
+    }
+    render(&AboutTemplate {
+        side: SideList::section(Section::About, Vec::new(), None),
+        body: markdown_to_html(&about.body),
+        about,
+    })
+}
+
+// ── Blog ───────────────────────────────────────────
+
+/// The side list for a page in Blog. `current` is the address of the open post.
+fn blog_side(posts: &[PostSummary], current: Option<&str>) -> SideList {
+    let children = posts.iter().map(|post| Child {
+        href: format!("/blog/{}", post.slug),
+        title: post.title.clone(),
+        short_title: post.short_title.clone(),
+    });
+    SideList::section(Section::Blog, children.collect(), current)
+}
+
+/// A post as it appears in a list.
+pub struct PostRow {
+    pub href: String,
+    pub title: String,
+    pub month: String,
+    pub tags: String,
+}
+
+/// Rows for the given posts. A tag that names a project links the post to it,
+/// so it isn't a topic and stays out of the list.
+fn post_rows(posts: &[PostSummary], projects: &[Project]) -> Vec<PostRow> {
+    posts
+        .iter()
+        .map(|post| PostRow {
+            href: format!("/blog/{}", post.slug),
+            title: post.title.clone(),
+            month: post.status.month(),
+            tags: post
+                .tags
+                .iter()
+                .filter(|tag| projects.iter().all(|project| project.slug != **tag))
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", "),
+        })
+        .collect()
+}
+
+#[derive(Template)]
+#[template(path = "templates/blog.html")]
+struct BlogTemplate {
+    side: SideList,
+    posts: Vec<PostRow>,
+}
+
+pub async fn handle_list_posts(State(state): State<Arc<AppState>>) -> Html<String> {
+    let posts = state.blog_repo.list_published().unwrap_or_default();
+    let projects = state.project_repo.list_published().unwrap_or_default();
+    render(&BlogTemplate {
+        side: blog_side(&posts, None),
+        posts: post_rows(&posts, &projects),
+    })
+}
+
+#[derive(Template)]
+#[template(path = "templates/post.html")]
+struct PostTemplate {
+    side: SideList,
+    post: BlogPost,
+    published: String,
+    updated: Option<String>,
+    /// The projects this post is about.
+    projects: Vec<Project>,
+    body: String,
+}
+
+pub async fn handle_blogpost(
+    State(state): State<Arc<AppState>>,
+    Path(slug): Path<String>,
+) -> Response {
+    let Ok(post) = state.blog_repo.get_published(&slug) else {
+        return handle_not_found().await;
+    };
+    let posts = state.blog_repo.list_published().unwrap_or_default();
+    let mut projects = state.project_repo.list_published().unwrap_or_default();
+    projects.retain(|project| post.tags.contains(&project.slug));
+    let (published, updated) = post.status.display_dates();
+
+    render(&PostTemplate {
+        side: blog_side(&posts, Some(&format!("/blog/{slug}"))),
+        body: markdown_to_html(&post.content),
+        published,
+        updated,
+        projects,
+        post,
+    })
+    .into_response()
+}
+
+// ── Projects ───────────────────────────────────────
+
+/// The side list for a page in Projects. `current` is the address of the open project.
+fn projects_side(projects: &[Project], current: Option<&str>) -> SideList {
+    let children = projects.iter().map(|project| Child {
+        href: format!("/projects/{}", project.slug),
+        title: project.title.clone(),
+        short_title: project.short_title.clone(),
+    });
+    SideList::section(Section::Projects, children.collect(), current)
+}
+
+#[derive(Template)]
+#[template(path = "templates/projects.html")]
+struct ProjectsTemplate {
+    side: SideList,
+    projects: Vec<ProjectCard>,
+}
+
+pub async fn handle_list_projects(State(state): State<Arc<AppState>>) -> Html<String> {
+    let projects = state.project_repo.list_published().unwrap_or_default();
+    render(&ProjectsTemplate {
+        side: projects_side(&projects, None),
+        projects: projects.iter().map(ProjectCard::from).collect(),
+    })
+}
+
+/// An update, with its text split so the first paragraph sits beside the sketch.
+struct LogEntry {
+    update: Update,
+    /// A still drawing, for sketches that don't move.
+    still: Option<String>,
+    intro: String,
+    rest: String,
+}
+
+#[derive(Template)]
+#[template(path = "templates/project.html")]
+struct ProjectTemplate {
+    side: SideList,
+    card: ProjectCard,
+    link: String,
+    paper: Option<String>,
+    demo: Option<&'static str>,
+    body: String,
+    log: Vec<LogEntry>,
+    posts: Vec<PostRow>,
+}
+
+pub async fn handle_project(
+    State(state): State<Arc<AppState>>,
+    Path(slug): Path<String>,
+) -> Response {
+    let Ok(project) = state.project_repo.get_published(&slug) else {
+        return handle_not_found().await;
+    };
+    let projects = state.project_repo.list_published().unwrap_or_default();
+    let mut posts = state.blog_repo.list_published().unwrap_or_default();
+    posts.retain(|post| post.tags.contains(&slug));
+
+    let log = library::updates(&slug)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|update| {
+            let (intro, rest) = split_intro(&update.body);
+            LogEntry {
+                still: fs::read_to_string(format!("content/sketches/{}.svg", update.sketch)).ok(),
+                intro: markdown_to_html(intro),
+                rest: markdown_to_html(rest),
+                update,
+            }
+        })
+        .collect();
+
+    render(&ProjectTemplate {
+        side: projects_side(&projects, Some(&format!("/projects/{slug}"))),
+        card: ProjectCard::from(&project),
+        link: project.link,
+        paper: project.paper,
+        demo: project.demo.and_then(|demo| state.demos.render(&demo)),
+        body: markdown_to_html(&project.content),
+        log,
+        posts: post_rows(&posts, &projects),
+    })
+    .into_response()
+}
+
+// ── Papers and reading ─────────────────────────────
+
+fn papers_side(papers: &[Paper], current: Option<&str>) -> SideList {
+    let children = papers.iter().map(|paper| Child {
+        href: format!("/papers/{}", paper.slug),
+        title: paper.short_title.clone(),
+        short_title: None,
+    });
+    SideList::section(Section::Papers, children.collect(), current)
+}
+
+#[derive(Template)]
+#[template(path = "templates/papers.html")]
+struct PapersTemplate {
+    side: SideList,
+    papers: Vec<Paper>,
+}
+
+pub async fn handle_list_papers() -> Html<String> {
+    let papers = library::papers().unwrap_or_default();
+    render(&PapersTemplate {
+        side: papers_side(&papers, None),
+        papers,
+    })
+}
+
+#[derive(Template)]
+#[template(path = "templates/paper.html")]
+struct PaperTemplate {
+    side: SideList,
+    paper: Paper,
+}
+
+pub async fn handle_paper(Path(slug): Path<String>) -> Response {
+    let mut papers = library::papers().unwrap_or_default();
+    let side = papers_side(&papers, Some(&format!("/papers/{slug}")));
+    let Some(at) = papers.iter().position(|paper| paper.slug == slug) else {
+        return handle_not_found().await;
+    };
+    render(&PaperTemplate {
+        side,
+        paper: papers.swap_remove(at),
+    })
+    .into_response()
+}
+
+#[derive(Template)]
+#[template(path = "templates/reading.html")]
+struct ReadingTemplate {
+    side: SideList,
+    papers: Vec<Reading>,
+}
+
+pub async fn handle_reading() -> Html<String> {
+    render(&ReadingTemplate {
+        side: SideList::section(Section::Reading, Vec::new(), None),
+        papers: library::reading().unwrap_or_default(),
     })
 }

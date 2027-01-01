@@ -56,7 +56,8 @@ impl Section {
     fn icon(self) -> &'static str {
         match self {
             Section::About => PERSON,
-            Section::Projects | Section::Blog => FOLDER,
+            Section::Projects => CUBE,
+            Section::Blog => PENCIL,
             Section::Papers => PAGES,
             Section::Reading => BOOK,
         }
@@ -99,6 +100,8 @@ pub struct SideList {
     /// The section the page belongs to, lit up in the toolbar.
     pub section: Option<Section>,
     pub rows: Vec<Row>,
+    /// Whether this is the homepage itself.
+    pub at_home: bool,
 }
 
 impl SideList {
@@ -113,6 +116,15 @@ impl SideList {
         Self {
             section: None,
             rows,
+            at_home: true,
+        }
+    }
+
+    /// Every section again, for a page that isn't in any of them.
+    pub fn lost() -> Self {
+        Self {
+            at_home: false,
+            ..Self::home()
         }
     }
 
@@ -136,6 +148,7 @@ impl SideList {
         Self {
             section: Some(section),
             rows,
+            at_home: false,
         }
     }
 
@@ -158,7 +171,8 @@ fn section_row(section: Section, last: bool, current: bool) -> Row {
 }
 
 const PERSON: &str = "M2.5 16.5a6.5 6 0 0 1 13 0zM9 1.5a3.2 3.2 0 1 0 .01 0z";
-const FOLDER: &str = "M1.5 4h5l1.5 2h8.5v8.5h-15z";
+const CUBE: &str = "M9 1.5l7 3.8L9 9 2 5.3zM2 5.3v7.4l7 3.8V9M16 5.3v7.4l-7 3.8";
+const PENCIL: &str = "M11 2.5l4 4L6.5 15h-4v-4zM9 4.5l4 4M10 15h5.5";
 const PAGES: &str = "M5.5 1.5h9v12h-9zM5.5 4.5h-2v12h9v-3M8 5h4M8 8h4";
 const BOOK: &str = "M9 4.5C7 3 4 2.5 1.5 3v11c2.5-.5 5.5 0 7.5 1.5 2-1.5 5-2 7.5-1.5V3C14 2.5 11 3 9 4.5zM9 4.5v11";
 const SKETCH: &str = "M2 14L6 4L16 12ZM4.5 2.5h3v3h-3zM.5 12.5h3v3h-3zM14.5 10.5h3v3h-3z";

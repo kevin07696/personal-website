@@ -31,8 +31,8 @@ This creates `content/blog/NNNN_my-post-slug.md`. Edit the frontmatter and write
 ---
 slug: my-post-slug
 title: "My Post Title"
-tags: [rust, web]
-image_url: /static/images/blog/my-post-slug/hero.jpg
+tags: [rust, web]            # a project's slug here links the post to it
+short_title: My Post         # optional, for the side list
 is_published: false
 created_at: 2026-03-30T00:00:00Z
 ---
@@ -57,7 +57,7 @@ title: "My Project"
 description: "Short description shown in lists"
 link: https://codeberg.org/you/repo
 tags: [rust, microservice]
-image_url: null
+paper: my-paper-slug         # optional, links to the paper
 is_published: false
 created_at: 2026-03-30T00:00:00Z
 ---
@@ -65,15 +65,20 @@ created_at: 2026-03-30T00:00:00Z
 Detailed writeup in markdown below the frontmatter.
 ```
 
-### Demo videos
+### Project logs
 
-Encode a short clip (needs ffmpeg), then paste the printed `video:` block into the project's front matter:
+A project can have a log of dated updates. Add numbered files to `content/updates/<project-slug>/`, and the newest shows first. The first paragraph sits beside the sketch, and an optional `gallery` shows photos or videos in a row. Copy an existing file to start.
 
-```bash
-scripts/encode-video.sh ~/Movies/duck.mov microduck-walk
-```
+### Papers, reading and About
 
-This makes a small AV1 file, an H.264 fallback and a still image in `static/videos/`. Audio is removed. The project page shows the still first and only downloads the video when it scrolls into view. Keep clips short, because the files live in the repo.
+- `content/papers/NNNN_<slug>.html`: a paper as HTML, with its PDF in `static/papers/`
+- `content/reading.yaml`: the reading list
+- `content/about.md`: the About text, photos and background table
+- `content/headline.txt`: the line under the name on the homepage
+
+### Videos
+
+Videos are too big for Git. Locally they go in `static/videos/`, which Git ignores. On the live site they come from a storage bucket, whose address is in the `MEDIA_URL` environment variable.
 
 ### Publishing
 
@@ -97,31 +102,22 @@ This flips `is_published`, sets `updated_at` to now, and sets `published_at` on 
 ## Project structure
 
 ```
-content/
-  blog/         # Blog post markdown files
-  projects/     # Project markdown files
+content/        # Everything you read on the site (see above)
 src/
   adapter.rs    # Markdown file reading/writing
+  assets.rs     # Addresses of static files and videos
   domain.rs     # BlogPost, Project, PostSummary types
   handler.rs    # HTTP handlers and template structs
+  library.rs    # Papers, reading, About and project logs
   main.rs       # CLI and server entrypoint
   port.rs       # PublishedReader, ContentWriter traits
   router.rs     # Axum routes
-  service.rs    # Markdown to HTML/preview conversion
-static/
-  images/       # Static assets served at /static/
-  resume.pdf
-templates/
-  base.html           # Global shell (nav, fonts, dark/light mode)
-  list.html           # Shared list layout (extends base)
-  detail.html         # Shared article layout (extends base)
-  profile.html        # Home page with hero + recent content
-  blog_list.html      # Blog listing with tag filter (extends list)
-  blog_post.html      # Blog detail with tags (extends detail)
-  project_list.html   # Project listing with tag filter (extends list)
-  project.html        # Project detail (extends detail)
-  _blog_items.html    # Blog list item fragment (included/streamed)
-  _project_items.html # Project list item fragment (included/streamed)
+  season.rs     # Which season it is, for the colors
+  service.rs    # Markdown to HTML
+  side.rs       # The side list
+  demos/        # Live demos on project pages
+static/         # Styles, scripts, fonts, images, served at /static/
+templates/      # Askama pages. base.html is the frame around all of them
 ```
 
 ## Deploy
