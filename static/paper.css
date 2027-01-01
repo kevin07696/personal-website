@@ -30,10 +30,8 @@
 .paper figure { max-width: 560px; margin: 30px auto; }
 .paper figure.wide { max-width: none; }
 .paper figcaption { margin-top: 7px; font-size: 15px; line-height: 1.35; }
-.paper .frame { padding: 6px; background: var(--tool); isolation: isolate; }
-.paper .frame img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
-/* Photos keep their own colors. Charts are drawn in black on white and take the sheet's. */
-.paper .ph .frame img { mix-blend-mode: normal; }
+.paper .frame { padding: 6px; background: #fff; }
+.paper .frame img { display: block; width: 100%; height: auto; }
 
 .paper .tb { max-width: 660px; }
 .paper .tb figcaption { margin: 0 0 7px; text-align: center; }
