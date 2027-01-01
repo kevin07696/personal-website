@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # The bucket with the site's videos. See scripts/videos.sh.
+  MEDIA_URL: https://storage.googleapis.com/portfolio-page-491701-videos
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,7 +20,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo test --locked
+      # The tests use the videos in the repo folder, so leave MEDIA_URL out.
+      - run: env -u MEDIA_URL cargo test --locked
+      - name: Every video the site uses is in the bucket
+        run: scripts/videos.sh check
 
   deploy:
     needs: test
@@ -47,5 +54,5 @@ jobs:
             --source . \
             --region us-east1 \
             --allow-unauthenticated \
-            --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app" \
+            --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app,MEDIA_URL=$MEDIA_URL" \
             --quiet
