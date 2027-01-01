@@ -4,9 +4,14 @@
 // Each card links to its model in data-sketch: a list of flat shapes with a
 // depth. Until the model loads, the card shows the still drawing from the server.
 //
-// Shape fields: t is the type (s solid, f filled, l line, t text); b its corners
-// and a the same corners as first drawn by hand; z and d its position and depth;
-// o how far the lines overshoot; h and v mark parts that only appear in 3D.
+// The fields of a shape:
+//   t     type: s solid, f filled, l line, t text
+//   b, a  its corners when built, and as first drawn by hand (a is left out if the same)
+//   z, d  where its back face sits, and how deep it is
+//   o     how far its lines overshoot the corners in the hand drawing
+//   h, v  h is a note that fades in at the end, v a part that only shows in 3D
+//   g, w  g fills it with color once built, w always fills it with the page color
+//   s, x, y, an  the words of a text, where they go and how they are aligned
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const touch = matchMedia('(hover: none)').matches;
@@ -25,7 +30,7 @@ function tick() {
         s.turn += (s.aim - s.turn) * 0.15;
         if (still.matches || Math.abs(s.to - s.x) + Math.abs(s.v) + Math.abs(s.aim - s.turn) < 0.002) { s.x = s.to; s.v = 0; s.turn = s.aim; }
         else busy = true;
-        draw(s);
+        s.svg.innerHTML = drawing(s.model, s.x, s.turn);
     }
     frame = 0;
     if (busy) wake();
@@ -73,48 +78,107 @@ if (touch) {
     }
 }
 
-// First the sketch squares up, then the view swings round and it gains thickness.
-function draw(s) {
-  const c = (v) => Math.min(1, Math.max(0, v)), sq = c(s.x / 0.4), d3 = Math.max(0, (s.x - 0.3) / 0.7), up = c(d3);
-  const yaw = (0.62 + s.turn * 0.3) * d3, pit = 0.46 * d3, k = 1 - 0.1 * d3, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
-  const P = (x, y, z) => { const X = x - 192, Y = y - 125, Z = (z - 20) * up, a = X * cy + Z * sy, b = Z * cy - X * sy; return [192 + k * a, 125 + k * (Y * cp + b * sp)]; };
-  const f = (p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1), poly = (ps) => 'M' + ps.map(f).join('L') + 'Z';
-  const area = (ps) => ps.reduce((t, p, i) => { const q = ps[(i + 1) % ps.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0);
-  let o = '';
-  for (const e of s.model) {
-    const op = e.h ? c((s.x - 0.6) / 0.4) : e.v ? up : 1; if (op <= 0) continue;
-    const at = op < 1 ? ` opacity="${op.toFixed(2)}"` : '';
-    if (e.t === 't') {
-      const [x, y] = P(e.x, e.y, e.z), u = P(e.x + 1, e.y, e.z), v = P(e.x, e.y + 1, e.z);
-      o += `<text text-anchor="${e.an}" transform="matrix(${[u[0] - x, u[1] - y, v[0] - x, v[1] - y, x, y].map((n) => n.toFixed(4)).join(' ')})"${at}>${e.s}</text>`; continue;
-    }
-    const a = e.a || e.b, ps = e.b.map((b, i) => [a[i][0] + (b[0] - a[i][0]) * sq, a[i][1] + (b[1] - a[i][1]) * sq]);
-    if (e.t === 'f') { o += `<path class="f" d="${poly(ps.map((p) => P(p[0], p[1], e.z)))}"${at}></path>`; continue; }
-    if (e.t === 'l') { o += `<path class="${e.h ? 'note' : ''}" d="M${ps.map((p) => f(P(p[0], p[1], e.z))).join('L')}"${at}></path>`; continue; }
-    const F = ps.map((p) => P(p[0], p[1], e.z + e.d)), B = ps.map((p) => P(p[0], p[1], e.z)), n = ps.length;
-    if (e.d && up > 0) {
-      const sides = [];
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n, q = [F[j], F[i], B[i], B[j]]; if (Math.hypot(ps[j][0] - ps[i][0], ps[j][1] - ps[i][1]) < 0.01 || area(q) <= 0) continue;
-        const top = Math.abs(ps[j][0] - ps[i][0]) > Math.abs(ps[j][1] - ps[i][1]);
-        sides.push([ps[i][0] + ps[j][0], q, top]);
-      }
-      sides.sort((x, y) => y[0] - x[0]);
-      const round = n > 8;
-      for (const [, q, top] of sides) o += `<path class="side-face" d="${poly(q)}" style="fill:color-mix(in srgb,var(--accent) ${top ? 45 : 100}%,var(--page))${round ? ';stroke:none' : ''}"${at}></path>`;
-      if (round) o += `<path class="side-face" d="${hull(F.concat(B))}"${at}></path>`;
-    }
-    const fill = e.g ? `color-mix(in srgb,var(--accent) ${Math.round(up * 60)}%,var(--page))` : e.w || sq > 0 ? 'var(--page)' : 'none', w = 1 - sq;
-    o += `<path d="${poly(F)}" style="fill:${fill}${w > 0 && e.o ? ';stroke:none' : ''}"${at}></path>`;
-    if (w > 0 && e.o) for (let i = 0; i < n; i++) {
-      const p = F[i], q = F[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.5) continue;
-      const m = L > 9 ? e.o * w / L : 0, dx = (q[0] - p[0]) * m, dy = (q[1] - p[1]) * m; o += `<path d="M${f([p[0] - dx, p[1] - dy])}L${f([q[0] + dx, q[1] + dy])}"></path>`;
-    }
-  }
-  s.svg.innerHTML = o;
+// ── Drawing ──
+
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const spot = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+const line = (points) => 'M' + points.map(spot).join('L');
+const loop = (points) => line(points) + 'Z';
+
+// The SVG for a model, part way from a flat drawing (built = 0) to a 3D part (built = 1).
+// First the drawing squares up, then the view swings round and it gains depth.
+function drawing(model, built, turn) {
+    const squared = clamp(built / 0.4);
+    const swing = Math.max(0, (built - 0.3) / 0.7); // The spring may take this a little past 1.
+    const depth = clamp(swing);
+    const project = camera(swing, depth, turn);
+
+    return model.map((shape) => {
+        const shown = shape.h ? clamp((built - 0.6) / 0.4) : shape.v ? depth : 1;
+        if (shown <= 0) return '';
+        const fade = shown < 1 ? ` opacity="${shown.toFixed(2)}"` : '';
+        if (shape.t === 't') return words(shape, project, fade);
+
+        const drawn = shape.a || shape.b;
+        const corners = shape.b.map(([x, y], i) => [drawn[i][0] + (x - drawn[i][0]) * squared, drawn[i][1] + (y - drawn[i][1]) * squared]);
+        const at = (z) => corners.map(([x, y]) => project(x, y, z));
+        if (shape.t === 'f') return `<path class="f" d="${loop(at(shape.z))}"${fade}></path>`;
+        if (shape.t === 'l') return `<path class="${shape.h ? 'note' : ''}" d="${line(at(shape.z))}"${fade}></path>`;
+
+        const front = at(shape.z + shape.d), back = at(shape.z);
+        return (shape.d && depth > 0 ? sides(corners, front, back, fade) : '')
+            + face(shape, front, squared, depth, fade)
+            + (squared < 1 && shape.o ? overshoot(front, shape.o * (1 - squared)) : '');
+    }).join('');
 }
-function hull(ps) {
-  const a = [...ps].sort((p, q) => p[0] - q[0] || p[1] - q[1]), x = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
-  const half = (l) => { const h = []; for (const p of l) { while (h.length > 1 && x(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
-  return 'M' + half(a).concat(half(a.reverse())).map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z';
+
+// Turns a point in the model into a spot in the 384 by 250 drawing.
+function camera(swing, depth, turn) {
+    const yaw = (0.62 + turn * 0.3) * swing, pitch = 0.46 * swing, scale = 1 - 0.1 * swing;
+    return (x, y, z) => {
+        const dx = x - 192, dy = y - 125, dz = (z - 20) * depth;
+        const across = dx * Math.cos(yaw) + dz * Math.sin(yaw), toward = dz * Math.cos(yaw) - dx * Math.sin(yaw);
+        return [192 + scale * across, 125 + scale * (dy * Math.cos(pitch) + toward * Math.sin(pitch))];
+    };
+}
+
+// Words lie flat on the model, so they lean with it.
+function words({ x, y, z, s, an }, project, fade) {
+    const [left, top] = project(x, y, z), right = project(x + 1, y, z), below = project(x, y + 1, z);
+    const matrix = [right[0] - left, right[1] - top, below[0] - left, below[1] - top, left, top].map((n) => n.toFixed(4)).join(' ');
+    return `<text text-anchor="${an}" transform="matrix(${matrix})"${fade}>${s}</text>`;
+}
+
+// The sides you can see, from right to left. Faces that lie flat are lighter.
+function sides(corners, front, back, fade) {
+    const round = corners.length > 8, visible = [];
+    corners.forEach(([x, y], i) => {
+        const j = (i + 1) % corners.length, [nextX, nextY] = corners[j];
+        const side = [front[j], front[i], back[i], back[j]];
+        if (Math.hypot(nextX - x, nextY - y) < 0.01 || area(side) <= 0) return;
+        visible.push({ side, right: x + nextX, flat: Math.abs(nextX - x) > Math.abs(nextY - y) });
+    });
+    visible.sort((a, b) => b.right - a.right);
+    const faces = visible.map(({ side, flat }) => `<path class="side-face" d="${loop(side)}" style="fill:${tint(flat ? 45 : 100)}${round ? ';stroke:none' : ''}"${fade}></path>`);
+    // A round part is many thin sides, so draw one line around them all.
+    return faces.join('') + (round ? `<path class="side-face" d="${loop(hull([...front, ...back]))}"${fade}></path>` : '');
+}
+
+function face(shape, front, squared, depth, fade) {
+    const fill = shape.g ? tint(Math.round(depth * 60)) : shape.w || squared > 0 ? 'var(--page)' : 'none';
+    const byHand = squared < 1 && shape.o; // overshoot() draws the edges instead.
+    return `<path d="${loop(front)}" style="fill:${fill}${byHand ? ';stroke:none' : ''}"${fade}></path>`;
+}
+
+const tint = (percent) => `color-mix(in srgb,var(--accent) ${percent}%,var(--page))`;
+
+// Edges that run a little past each corner, the way a hand sketches them.
+function overshoot(points, by) {
+    return points.map((from, i) => {
+        const to = points[(i + 1) % points.length], length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        if (length < 0.5) return '';
+        const past = length > 9 ? by / length : 0, dx = (to[0] - from[0]) * past, dy = (to[1] - from[1]) * past;
+        return `<path d="${line([[from[0] - dx, from[1] - dy], [to[0] + dx, to[1] + dy]])}"></path>`;
+    }).join('');
+}
+
+// Twice the area of a shape. It is negative when the shape faces away.
+const area = (points) => points.reduce((sum, [x, y], i) => {
+    const [nextX, nextY] = points[(i + 1) % points.length];
+    return sum + x * nextY - nextX * y;
+}, 0);
+
+// The outline around a set of points (Andrew's monotone chain).
+function hull(points) {
+    const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const turns = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = (list) => {
+        const chain = [];
+        for (const point of list) {
+            while (chain.length > 1 && turns(chain.at(-2), chain.at(-1), point) <= 0) chain.pop();
+            chain.push(point);
+        }
+        return chain.slice(0, -1);
+    };
+    return [...half(sorted), ...half(sorted.reverse())];
 }
