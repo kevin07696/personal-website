@@ -41,7 +41,13 @@ pub fn at(moment: DateTime<Utc>) -> Season {
         .filter(|turn| now >= turn_time(moment.year(), turn))
         .count();
     // January starts in the winter that began last December.
-    [Season::Winter, Season::Spring, Season::Summer, Season::Fall, Season::Winter][passed]
+    [
+        Season::Winter,
+        Season::Spring,
+        Season::Summer,
+        Season::Fall,
+        Season::Winter,
+    ][passed]
 }
 
 /// Average Julian day of the March equinox, June solstice, September equinox
@@ -124,7 +130,11 @@ mod tests {
             (2026, 12, 21, 20, 50, Season::Fall, Season::Winter),
         ] {
             let turn = Utc.with_ymd_and_hms(y, mo, d, h, mi, 0).unwrap();
-            assert_eq!(at(turn - Duration::minutes(2)), before, "just before {turn}");
+            assert_eq!(
+                at(turn - Duration::minutes(2)),
+                before,
+                "just before {turn}"
+            );
             assert_eq!(at(turn + Duration::minutes(2)), after, "just after {turn}");
         }
     }
@@ -134,5 +144,17 @@ mod tests {
         let new_year = Utc.with_ymd_and_hms(2027, 1, 1, 0, 0, 0).unwrap();
         assert_eq!(at(new_year), Season::Winter);
         assert_eq!(at(new_year - Duration::seconds(1)), Season::Winter);
+    }
+
+    /// Every season needs its own colors, or the page would lose its background.
+    #[test]
+    fn stylesheet_has_colors_for_every_season() {
+        let css = include_str!("../static/site.css");
+        for season in [Season::Spring, Season::Summer, Season::Fall, Season::Winter] {
+            assert!(
+                css.contains(&format!("[data-season=\"{season}\"]")),
+                "{season}"
+            );
+        }
     }
 }

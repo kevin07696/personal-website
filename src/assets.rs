@@ -21,7 +21,10 @@ fn version(dir: &Path) -> String {
         .flatten()
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "css" || ext == "js"))
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|ext| ext == "css" || ext == "js")
+        })
         .collect();
     files.sort();
 
@@ -42,7 +45,11 @@ mod tests {
         fs::create_dir(&dir).unwrap();
         fs::write(dir.join("site.css"), "a{}").unwrap();
         let before = version(&dir);
-        assert_eq!(before, version(&dir), "the same files give the same version");
+        assert_eq!(
+            before,
+            version(&dir),
+            "the same files give the same version"
+        );
 
         fs::write(dir.join("site.css"), "b{}").unwrap();
         assert_ne!(before, version(&dir));

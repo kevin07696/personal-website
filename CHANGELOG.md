@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- Site colors that follow the seasons, with a light and a dark version of each. The server
+  works out the season from the real equinoxes and solstices (`src/season.rs`).
 - AI Task Manager project page with a live, full-viewport embedded demo. The Spring Boot
   app is proxied server-side from its authenticated Cloud Run deployment via a catch-all
   route (`/demos/task-manager/*`) using the GCP metadata identity-token pattern. A new
@@ -13,6 +15,9 @@ All notable changes to this project are documented in this file.
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
 ### Changed
+- Styles moved from the page template to `static/site.css`. Its address carries a version, so
+  a deploy never shows new pages with old styles.
+- The site font, Hanken Grotesk, is served from the site instead of Google Fonts.
 - Deploys now run from GitHub Actions (`.github/workflows/deploy.yml`) after the tests pass, using
   keyless Google sign-in. This replaces the Woodpecker pipeline.
 - Replaced the manual `deploy.sh` with the Woodpecker pipeline (`.woodpecker.yml`) as the

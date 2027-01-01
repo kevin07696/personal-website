@@ -7,61 +7,87 @@
     font-display: swap;
 }
 
+/* ── Colors ─────────────────────────────
+   One set per season, from Sanzo Wada's "A Dictionary of Color Combinations":
+   spring 137, summer 166, fall 132, winter 142. Page, text and line colors are
+   lighter or darker shades of the book colors. The server sets data-season on
+   <html>. In light-dark(), the first color is for light mode, the second for
+   dark mode. */
 :root {
-    --bg:         #f6f1e9;
-    --bg-hover:   #eee9df;
-    --border:     #ddd7cb;
-    --text:       #3b3832;
-    --text-mid:   #5c5850;
-    --text-light: #7d786e;
-    --heading:    #1a1815;
-    --green:      #3d7a52;
-    --link:       #2d5a3d;
-    --link-hover: #1c3d28;
-    --tag-bg:     #e6e0d4;
-    --tag-text:   #555047;
-    --pre-bg:     #1a1815;
-    --pre-text:   #d5cfc3;
+    color-scheme: light dark;
+    --grid: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"]  { color-scheme: dark; }
+
+[data-season="spring"] {
+    --page:      light-dark(#feecd4, #24332c);
+    --ink:       light-dark(#161f1b, #fdc57e);
+    --line:      light-dark(#c55347, #e0766b);
+    --bar:       #648f7b;
+    --on-bar:    #0d1210;
+    --tool:      #fdc57e;
+    --on-tool:   #161f1b;
+    --accent:    #c55347;
+    --on-accent: #030504;
+}
+
+[data-season="summer"] {
+    --page:      light-dark(#fdf2d0, #173f3b);
+    --ink:       light-dark(#112f2c, #fbe6a0);
+    --line:      light-dark(#dd4f31, #f48067);
+    --bar:       #f48067;
+    --on-bar:    #112f2c;
+    --tool:      #fbe6a0;
+    --on-tool:   #112f2c;
+    --accent:    #f48067;
+    --on-accent: #112f2c;
+}
+
+[data-season="fall"] {
+    --page:      light-dark(#f8f1d1, #353010);
+    --ink:       light-dark(#2a260d, #f5ecc2);
+    --line:      light-dark(#8a7a1f, #f3a257);
+    --bar:       #f3a257;
+    --on-bar:    #2a260d;
+    --tool:      #b09f36;
+    --on-tool:   #1c1906;
+    --accent:    #f3a257;
+    --on-accent: #2a260d;
+}
+
+[data-season="winter"] {
+    --page:      light-dark(#e4e9f1, #23282e);
+    --ink:       light-dark(#1e2228, #dbe4f0);
+    --line:      light-dark(#917116, #c19f2c);
+    --bar:       #97acc8;
+    --on-bar:    #1e2228;
+    --tool:      #a94151;
+    --on-tool:   #ffffff;
+    --accent:    #c19f2c;
+    --on-accent: #171a1f;
+}
+
+/* The older pages still use these names. */
+:root {
+    --bg:         var(--page);
+    --bg-hover:   color-mix(in srgb, var(--ink) 6%, var(--page));
+    --border:     color-mix(in srgb, var(--ink) 25%, var(--page));
+    --text:       var(--ink);
+    --text-mid:   var(--ink);
+    --text-light: var(--ink);
+    --heading:    var(--ink);
+    --green:      var(--ink);
+    --link:       var(--ink);
+    --link-hover: var(--ink);
+    --tag-bg:     color-mix(in srgb, var(--ink) 9%, var(--page));
+    --tag-text:   var(--ink);
+    --pre-bg:     color-mix(in srgb, var(--ink) 9%, var(--page));
+    --pre-text:   var(--ink);
     --sans:       'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
     --serif:      var(--sans);
     --mono:       ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     --ease:       cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-        --bg:         #131210;
-        --bg-hover:   #1c1a16;
-        --border:     #2d2a24;
-        --text:       #b5b0a4;
-        --text-mid:   #9a9588;
-        --text-light: #6e6a60;
-        --heading:    #eae5da;
-        --green:      #6db87e;
-        --link:       #6db87e;
-        --link-hover: #8dd49c;
-        --tag-bg:     #242118;
-        --tag-text:   #9a9588;
-        --pre-bg:     #0a0908;
-        --pre-text:   #b5b0a4;
-    }
-}
-
-[data-theme="dark"] {
-    --bg:         #131210;
-    --bg-hover:   #1c1a16;
-    --border:     #2d2a24;
-    --text:       #b5b0a4;
-    --text-mid:   #9a9588;
-    --text-light: #6e6a60;
-    --heading:    #eae5da;
-    --green:      #6db87e;
-    --link:       #6db87e;
-    --link-hover: #8dd49c;
-    --tag-bg:     #242118;
-    --tag-text:   #9a9588;
-    --pre-bg:     #0a0908;
-    --pre-text:   #b5b0a4;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -159,6 +185,7 @@ main {
 }
 
 a { color: var(--link); text-decoration: none; }
+.post-content a { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 a:hover { color: var(--link-hover); }
 
 .back-link {
