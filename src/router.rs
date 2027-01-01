@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::http::{HeaderValue, header};
+use axum::response::Redirect;
 use axum::routing::get;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
@@ -23,6 +24,11 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .route("/blog/list", get(handle_list_posts))
         .route("/blog/{slug}", get(handle_blogpost))
         .route("/projects/list", get(handle_list_projects))
+        // Retired. People may still have the old link.
+        .route(
+            "/projects/ai-task-manager",
+            get(|| async { Redirect::permanent("/projects/list") }),
+        )
         .route("/projects/{slug}", get(handle_project));
 
     let static_files =

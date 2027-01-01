@@ -7,10 +7,6 @@ All notable changes to this project are documented in this file.
 ### Added
 - Site colors that follow the seasons, with a light and a dark version of each. The server
   works out the season from the real equinoxes and solstices (`src/season.rs`).
-- AI Task Manager project page with a live, full-viewport embedded demo. The Spring Boot
-  app is proxied server-side from its authenticated Cloud Run deployment via a catch-all
-  route (`/demos/task-manager/*`) using the GCP metadata identity-token pattern. A new
-  `Demo::layout()` signal renders the iframe full-bleed above the project title and meta.
 - Content-parse regression test that loads the real `content/projects` directory, guarding
   against malformed frontmatter (e.g. an unquoted YAML scalar containing a colon).
 
@@ -23,6 +19,9 @@ All notable changes to this project are documented in this file.
 - Replaced the manual `deploy.sh` with the Woodpecker pipeline (`.woodpecker.yml`) as the
   deploy path. The deploy step now sets `TASK_MANAGER_API_URL` alongside `RAG_API_URL` in a
   single `--set-env-vars` flag (Cloud Run replaces the full env set per deploy).
+
+### Removed
+- AI Task Manager: its project page, demo and proxy. Its old address now goes to the project list.
 
 ### Fixed
 - Projects list rendered empty because `0003_ai-task-manager.md` had an unquoted YAML

@@ -66,16 +66,6 @@
         color: var(--text-mid);
         font-size: 0.85rem;
     }
-
-    .demo-fullbleed {
-        position: relative;
-        left: 50%;
-        right: 50%;
-        margin-left: -50vw;
-        margin-right: -50vw;
-        width: 100vw;
-        margin-bottom: 2rem;
-    }
 </style>
 {% endblock %}
 
@@ -95,9 +85,7 @@
 {% endmacro %}
 
 {% block detail_header %}
-{% if !demo_full_viewport %}
-    {{ project_meta(title, description, link, tags) }}
-{% endif %}
+{{ project_meta(title, description, link, tags) }}
 {% endblock %}
 
 {% block detail_body %}
@@ -107,17 +95,9 @@
 
 {% match demo_html %}
     {% when Some with (html) %}
-        {% if demo_full_viewport %}
-            <div class="demo-fullbleed">{{ html|safe }}</div>
-        {% else %}
-            {{ html|safe }}
-        {% endif %}
+        {{ html|safe }}
     {% when None %}
 {% endmatch %}
-
-{% if demo_full_viewport %}
-    {{ project_meta(title, description, link, tags) }}
-{% endif %}
 
 {% if !content.is_empty() %}
     <div class="post-content">

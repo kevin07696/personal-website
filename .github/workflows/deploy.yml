@@ -40,12 +40,12 @@ jobs:
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
       # Cloud Build builds the image from the Dockerfile, then Cloud Run gets a
       # new revision. --set-env-vars replaces every variable on the service, so
-      # list both upstream URLs here.
+      # list every one of them here.
       - name: Deploy to Cloud Run
         run: |
           gcloud run deploy portfolio \
             --source . \
             --region us-east1 \
             --allow-unauthenticated \
-            --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app,TASK_MANAGER_API_URL=https://task-manager-3npnea7ugq-uc.a.run.app" \
+            --set-env-vars "RAG_API_URL=https://rag-server-3npnea7ugq-ue.a.run.app" \
             --quiet

@@ -446,16 +446,12 @@ mod tests {
         let projects = repo
             .list_published(1, 1000, None)
             .expect("all project frontmatter must parse");
-        assert!(
-            projects.iter().any(|p| p.slug == "ai-task-manager"),
-            "ai-task-manager project should be present and published"
-        );
-        // Sanity: the demo wiring field is set.
-        let tm = projects
+        let car = projects
             .iter()
-            .find(|p| p.slug == "ai-task-manager")
-            .unwrap();
-        assert_eq!(tm.demo.as_deref(), Some("task-manager"));
+            .find(|p| p.slug == "car-dealership-rag")
+            .expect("car-dealership-rag should be present and published");
+        // Sanity: the demo wiring field is set.
+        assert_eq!(car.demo.as_deref(), Some("rag-chat"));
     }
 
     #[test]
