@@ -64,6 +64,14 @@ if (events) {
     for (const box of [fit, ...fit.children]) resized.observe(box);
 }
 
+// The Back button closes an open window instead of leaving the page. Whatever opens
+// one sends 'opened' with it.
+let shown = null;
+document.addEventListener('opened', (e) => { shown = e.detail; history.pushState({ open: true }, ''); });
+addEventListener('popstate', () => { const was = shown; shown = null; was?.close(); });
+// Closed some other way, so Back's extra step goes too. 'close' doesn't bubble.
+document.addEventListener('close', (e) => { if (e.target === shown) { shown = null; history.back(); } }, true);
+
 // Light and dark follow the device until someone picks one.
 document.querySelector('.theme').addEventListener('click', () => {
     const now = root.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');

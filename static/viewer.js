@@ -28,7 +28,10 @@ function open(index) {
         image.src = full;
         image.alt = caption;
     }
-    if (!viewer.open) viewer.showModal();
+    if (!viewer.open) {
+        viewer.showModal();
+        document.dispatchEvent(new CustomEvent('opened', { detail: viewer }));
+    }
 }
 
 if (buttons.length) {

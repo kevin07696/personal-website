@@ -47,6 +47,24 @@ test('offers the print files', async ({ page }) => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.prints td:last-child').nth(1).click({ force: true })]);
     expect(download.suggestedFilename()).toBe('1a_cream_PLA_head_top.3mf');
 });
+test('Back closes an open window before it leaves the page', async ({ page }) => {
+    await page.goto('/about');
+    await page.goto('/projects/microduck');
+    for (const [opener, dialog] of [['.picture[data-full]', '.viewer'], ['.open-model', '.model']]) {
+        await page.locator(opener).first().click();
+        await expect(page.locator(dialog)).toBeVisible();
+        await page.goBack();
+        await expect(page.locator(dialog)).toBeHidden();
+        await expect(page).toHaveURL(/microduck/);
+        // Closing it any other way leaves nothing extra for Back to undo.
+        await page.locator(opener).first().click();
+        await page.keyboard.press('Escape');
+        await expect(page.locator(dialog)).toBeHidden();
+        await page.waitForFunction(() => history.state === null);
+    }
+    await page.goBack();
+    await expect(page).toHaveURL(/about/);
+});
 test('a photo stays open when a press ends outside it, and closes on a click outside', async ({ page }) => {
     await page.goto('/projects/soft-gripper');
     await page.locator('[data-full]').first().click();
