@@ -47,6 +47,18 @@ test('offers the print files', async ({ page }) => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.prints td:last-child').nth(1).click({ force: true })]);
     expect(download.suggestedFilename()).toBe('1a_cream_PLA_head_top.3mf');
 });
+test('a photo stays open when a press ends outside it, and closes on a click outside', async ({ page }) => {
+    await page.goto('/projects/soft-gripper');
+    await page.locator('[data-full]').first().click();
+    const viewer = page.locator('.viewer'), next = await viewer.getByRole('button', { name: 'Next' }).boundingBox();
+    await page.mouse.move(next.x + 10, next.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(10, 400);
+    await page.mouse.up();
+    await expect(viewer).toBeVisible();
+    await page.mouse.click(10, 400);
+    await expect(viewer).toBeHidden();
+});
 test('print files only take clicks on their own row, even where rows cannot hold them', async ({ page }) => {
     await page.goto('/projects/microduck');
     // Some browsers ignore this on table rows.
