@@ -592,8 +592,7 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
 .prints { max-width: 560px; }
 .prints a { text-decoration: none; }
 .prints tbody tr { position: relative; }
-.prints tbody tr:is(:hover, :focus-within) { background: var(--accent); color: var(--on-accent); }
-.prints a:hover { box-shadow: none; }
+.prints a:hover { background: none; color: inherit; box-shadow: none; }
 .prints a::after { content: ""; position: absolute; inset: 0; }
 .prints a:focus-visible { outline: none; }
 .prints a:focus-visible::after { outline: 2.5px solid var(--ink); outline-offset: -4px; }
@@ -860,5 +859,11 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
     --ease:       cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 [x-cloak] { display: none !important; }
+
+/* ── Pressed: a shade darker than pointed at, and at once ── */
+:is(.prints tbody tr, .parts summary, .controls button, .side a):active { background: var(--accent); color: var(--on-accent); transition: none; }
+:is(.link, .text a, .prose a, .bio a, .background a, .fine a, .lost a, .section-head a, .events a, .intro nav a, .button, .viewer button, .hold, .views [aria-pressed="true"], .side [aria-current]):active { background: color-mix(in srgb, var(--accent) 82%, #000); color: var(--on-accent); transition: none; }
+:is(.section-head a, .link, .text a, .prose a, .bio a, .background a, .fine a, .lost a):active { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 82%, #000); }
+:is(.logo, .latest, .model .close):active { background: #0000002e; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
