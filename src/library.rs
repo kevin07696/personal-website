@@ -125,6 +125,42 @@ pub struct Model {
     /// What the wiring drawing shows, for people who can't see it.
     pub wiring: String,
     pub groups: Vec<PartGroup>,
+    pub prints: Option<Prints>,
+}
+
+/// Files for printing a model, in `static/models/<slug>/print/`.
+#[derive(Deserialize)]
+pub struct Prints {
+    /// One zip with every file in it.
+    pub all: String,
+    pub files: Vec<Print>,
+    /// Who made the original, and the license. HTML, so it can link.
+    pub credit: String,
+}
+
+#[derive(Deserialize)]
+pub struct Print {
+    pub file: String,
+    pub name: String,
+    pub detail: String,
+}
+
+impl Model {
+    /// The address of one of its print files, e.g. `models/next-duck/print/beak.3mf`.
+    pub fn print(&self, file: &str) -> String {
+        format!("models/{}/print/{file}", self.slug)
+    }
+
+    /// How big a print file is, e.g. "550 KB" or "3.0 MB".
+    pub fn print_size(&self, file: &str) -> String {
+        let path = Path::new("static").join(self.print(file));
+        let bytes = fs::metadata(path).map_or(0, |file| file.len()) as f64;
+        if bytes < 1e6 {
+            format!("{:.0} KB", bytes / 1e3)
+        } else {
+            format!("{:.1} MB", bytes / 1e6)
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -276,6 +312,12 @@ mod tests {
                 for turn in 0..MODEL_TURNS {
                     exists(&format!("{files}/{view}{turn}.avif"));
                     exists(&format!("{files}/{view}{turn}-large.avif"));
+                }
+            }
+            if let Some(prints) = &model.prints {
+                let names = prints.files.iter().map(|print| &print.file);
+                for file in names.chain([&prints.all]) {
+                    exists(&format!("static/{}", model.print(file)));
                 }
             }
             let parts: usize = model.groups.iter().map(|group| group.parts.len()).sum();

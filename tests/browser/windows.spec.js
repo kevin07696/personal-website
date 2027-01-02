@@ -59,6 +59,19 @@ test.describe('the next duck', () => {
         expect(violations).toEqual([]);
     });
 
+    test('offers its print files', async ({ page }) => {
+        const prints = page.locator('.model .prints'), links = prints.locator('li a');
+        await prints.locator('summary').click();
+        await expect(links).toHaveCount(12);
+        await expect(links.first()).toContainText('3.0 MB');
+        const [download] = await Promise.all([page.waitForEvent('download'), links.nth(1).click()]);
+        expect(download.suggestedFilename()).toBe('1a_cream_PLA_head_top.3mf');
+        // Downloading leaves the picture alone.
+        await expect(page.locator('.zone.lit')).toHaveCount(0);
+        const { violations } = await new AxeBuilder({ page }).include('.model').analyze();
+        expect(violations).toEqual([]);
+    });
+
     test('turns in every view, and keeps its angle', async ({ page }) => {
         const model = page.locator('.model');
         await page.keyboard.press('ArrowLeft');
@@ -238,9 +251,9 @@ test.describe('the next duck', () => {
             await page.setViewportSize({ width, height });
             const model = page.locator('.model'), stage = model.locator('.stage'), list = model.locator('.parts');
             await model.locator('summary').last().click();
-            const before = await stage.boundingBox(), row = model.locator('li[data-part]').last();
+            const before = await stage.boundingBox(), row = model.locator('.prints li').last();
             await list.hover();
-            await page.mouse.wheel(0, 2000);
+            await page.mouse.wheel(0, 4000);
             await expect(row).toBeInViewport({ ratio: 0.98 });
             expect(await stage.boundingBox()).toEqual(before);
             await expect(stage).toBeInViewport({ ratio: 0.98 });

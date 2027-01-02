@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file.
   `static/models/`. Turn a model with the arrow keys or a swipe, and pinch or scroll to zoom in.
   The cut always opens the side facing you. Only what is in use gets downloaded, and zooming in
   gets a sharper picture.
+- Print files in that window: every printed part as 3MF files, one at a time or all in a zip, with
+  the credit and license of the original.
 - New look on every page: a CAD-style toolbar, a drawing grid, a side list that shows where you
   are, and a bottom bar with hints and the pointer position.
 - New homepage. Project sketches build into 3D parts when you point at them, and the photo turns
