@@ -47,6 +47,19 @@ test('offers the print files', async ({ page }) => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.prints td:last-child').nth(1).click({ force: true })]);
     expect(download.suggestedFilename()).toBe('1a_cream_PLA_head_top.3mf');
 });
+test('print files only take clicks on their own row, even where rows cannot hold them', async ({ page }) => {
+    await page.goto('/projects/microduck');
+    // Some browsers ignore this on table rows.
+    await page.addStyleTag({ content: '.prints tr { position: static !important; }' });
+    const wrong = await page.locator('.prints tbody tr').evaluateAll((rows) => rows.filter((row) => {
+        row.scrollIntoView({ block: 'center' });
+        const box = row.getBoundingClientRect();
+        return ![.03, .5, .97].every((at) => document.elementFromPoint(box.left + box.width * at, box.top + box.height / 2).closest('a') === row.querySelector('a'));
+    }).length);
+    expect(wrong).toBe(0);
+    await page.locator('.open-model').click();
+    await expect(page.locator('.model')).toBeVisible();
+});
 test.describe('the next duck', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/projects/microduck');
