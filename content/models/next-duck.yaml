@@ -41,6 +41,8 @@ groups:
       - { name: Battery bay and door, detail: Printed in PETG }
   - name: Screws
     parts:
-      - { name: Small screws, detail: "M2, self-tapping", count: 130 }
-      - { name: Thumb screws, detail: "M3 × 8 mm, for the battery cover and door", count: 3 }
-      - { name: Brass inserts, detail: "M3, melted into the plastic for the thumb screws", count: 3 }
+      - { name: M2 × 4 mm screws, detail: "Self-tapping, for the hip brackets", count: 8 }
+      - { name: M2 × 5 mm screws, detail: "Self-tapping, for most of the legs and one in each body shell", count: 106 }
+      - { name: M2 × 6 mm screws, detail: "Self-tapping, for the neck and ankle motors", count: 16 }
+      - { name: M3 × 8 mm thumb screws, detail: "For the battery cover and door", count: 3 }
+      - { name: M3 × 4 mm brass inserts, detail: "4.6 mm wide, melted into the plastic for the thumb screws", count: 3 }
