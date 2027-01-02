@@ -4,7 +4,8 @@
             type="button"
             class="rag-chat__autospeak"
             :class="{ 'rag-chat__autospeak--on': autoSpeak }"
-            :title="autoSpeak ? 'Auto-speak responses: on' : 'Auto-speak responses: off'"
+            data-hint="Chat: read answers out loud"
+            :aria-pressed="autoSpeak"
             @click="toggleAutoSpeak()">
             <svg x-show="autoSpeak" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
@@ -18,7 +19,7 @@
             </svg>
             <span x-text="autoSpeak ? 'Auto-speak on' : 'Auto-speak off'"></span>
         </button>
-        <button type="button" class="rag-chat__reset" @click="resetSession()" :disabled="loading" x-show="messages.length > 0" aria-label="New conversation">↻ New conversation</button>
+        <button type="button" class="rag-chat__reset" data-hint="Chat: start over" @click="resetSession()" :disabled="loading" x-show="messages.length > 0" aria-label="New conversation">↻ New conversation</button>
     </div>
     <div class="rag-chat__messages" x-ref="messages">
         <template x-if="messages.length === 0">
@@ -32,6 +33,7 @@
                         <button
                             type="button"
                             class="rag-chat__speak"
+                            data-hint="Chat: read this out loud"
                             x-show="msg.role === 'assistant'"
                             :class="{ 'rag-chat__speak--active': speakingIndex === i }"
                             @click="toggleSpeak(i)"
@@ -81,6 +83,7 @@
                 x-model="input"
                 x-ref="inputArea"
                 @keydown.enter="submitOnEnter($event)"
+                data-hint="Chat: type your question"
                 placeholder="What kind of car are you looking for?"
                 :disabled="loading"
                 maxlength="500"
@@ -89,6 +92,7 @@
             <button
                 type="button"
                 class="rag-chat__mic"
+                data-hint="Chat: ask out loud"
                 :class="{ 'rag-chat__mic--active': recording, 'rag-chat__mic--busy': transcribing }"
                 @click="toggleMic()"
                 :disabled="loading || transcribing"
@@ -104,268 +108,62 @@
                 </span>
             </button>
         </div>
-        <button type="submit" :disabled="loading || !input.trim()" x-text="loading ? '…' : 'Ask'"></button>
+        <button type="submit" class="button" data-hint="Chat: send your question" :disabled="loading || !input.trim()" x-text="loading ? '…' : 'Ask'"></button>
     </form>
     <p class="rag-chat__status" x-show="statusText" x-text="statusText" x-transition.opacity.duration.400ms></p>
 </div>
 
 <style>
-    .rag-chat {
-        margin: 1.5rem 0 2rem;
-        border: 1px solid var(--border);
-        border-radius: 5px;
-        background: var(--bg-hover);
-        font-family: var(--sans);
-    }
-    .rag-chat__messages {
-        padding: 0;
-        min-height: 8rem;
-        max-height: 24rem;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-    }
-    .rag-chat__empty {
-        color: var(--text-light);
-        font-size: 0.95rem;
-        text-align: center;
-        margin: 1.75rem 0;
-    }
-    .rag-chat__msg {
-        font-size: 0.95rem;
-        line-height: 1.55;
-        padding: 0.85rem 1rem;
-        border-bottom: 1px solid var(--border);
-    }
-    .rag-chat__msg:last-of-type {
-        border-bottom: none;
-    }
-    .rag-chat__msg--user {
-        color: var(--text);
-        background: var(--bg);
-    }
-    .rag-chat__msg--assistant {
-        color: var(--heading);
-        background: var(--bg-hover);
-    }
-    .rag-chat__msg-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        margin-bottom: 0.3rem;
-    }
-    .rag-chat__msg-meta {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-    }
-    .rag-chat__msg-body p {
-        white-space: pre-wrap;
-        margin: 0;
-    }
-    .rag-chat__role {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--text-light);
-    }
-    .rag-chat__time {
-        font-size: 0.72rem;
-        color: var(--text-light);
-        font-variant-numeric: tabular-nums;
-    }
-    .rag-chat__speak {
-        background: none !important;
-        color: var(--text-light) !important;
-        border: none !important;
-        padding: 0.1rem 0.2rem !important;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 3px;
-    }
-    .rag-chat__speak:hover { color: var(--heading) !important; }
-    .rag-chat__speak--active { color: #c44545 !important; }
-    .rag-chat__error {
-        color: #b54545;
-        font-size: 0.85rem;
-        padding: 0.5rem 0.75rem;
-        background: var(--tag-bg);
-        border-radius: 3px;
-    }
-    .rag-chat__form {
-        display: flex;
-        align-items: flex-end;
-        gap: 0.5rem;
-        padding: 0.75rem;
-        border-top: 1px solid var(--border);
-    }
-    .rag-chat__input-wrap {
-        flex: 1;
-        position: relative;
-        display: flex;
-        align-items: stretch;
-    }
-    .rag-chat__form textarea {
-        flex: 1;
-        padding: 0.5rem 2.5rem 0.5rem 0.75rem;
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: 3px;
-        color: var(--text);
-        font-family: inherit;
-        font-size: 1rem; /* Smaller, and iPhones zoom in when you tap it. */
-        line-height: 1.4;
-        resize: none;
-        max-height: 8.5rem;
-        overflow-y: auto;
-    }
-    .rag-chat__form textarea:focus { outline: 1px solid var(--green); }
-    .rag-chat__form button {
-        padding: 0.5rem 1rem;
-        background: var(--heading);
-        color: var(--bg);
-        border: none;
-        border-radius: 3px;
-        cursor: pointer;
-        font-family: inherit;
-        font-size: 0.9rem;
-    }
-    .rag-chat__form button:disabled { opacity: 0.4; cursor: not-allowed; }
-    .rag-chat__mic {
-        position: absolute;
-        right: 0.35rem;
-        bottom: 0.3rem;
-        background: transparent !important;
-        color: var(--text-mid) !important;
-        border: none !important;
-        padding: 0.3rem !important;
-        border-radius: 3px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .rag-chat__mic:hover:not(:disabled) {
-        color: var(--heading) !important;
-        background: var(--bg-hover) !important;
-    }
-    .rag-chat__mic--active {
-        color: #c44545 !important;
-        animation: ragChatPulse 1.2s ease-in-out infinite;
-    }
-    @keyframes ragChatPulse {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(196, 69, 69, 0.4); }
-        50% { box-shadow: 0 0 0 4px rgba(196, 69, 69, 0); }
-    }
-    .rag-chat__mic--busy { cursor: wait !important; }
-    .rag-chat__dots {
-        display: inline-flex;
-        gap: 3px;
-        align-items: center;
-        height: 16px;
-    }
-    .rag-chat__dots span {
-        width: 4px;
-        height: 4px;
-        border-radius: 50%;
-        background: var(--text-mid);
-        animation: ragChatDotFade 1.4s ease-in-out infinite both;
-    }
-    .rag-chat__dots span:nth-child(1) { animation-delay: 0s; }
-    .rag-chat__dots span:nth-child(2) { animation-delay: 0.2s; }
-    .rag-chat__dots span:nth-child(3) { animation-delay: 0.4s; }
-    @keyframes ragChatDotFade {
-        0%, 80%, 100% { opacity: 0.25; }
-        40% { opacity: 1; }
-    }
-    .rag-chat__status {
-        padding: 0 0.85rem 0.75rem;
-        font-size: 0.8rem;
-        color: var(--text-light);
-        font-style: italic;
-    }
-    .rag-chat__header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem 0.75rem 0;
-    }
-    .rag-chat__autospeak {
-        background: none !important;
-        color: var(--text-light) !important;
-        border: none !important;
-        padding: 0.2rem 0.4rem !important;
-        font-size: 0.78rem;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-    }
-    .rag-chat__autospeak:hover:not(:disabled) {
-        color: var(--heading) !important;
-    }
-    .rag-chat__autospeak--on {
-        color: var(--green) !important;
-    }
-    .rag-chat__autospeak:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-    }
-    .rag-chat__reset {
-        background: none !important;
-        color: var(--text-light) !important;
-        border: none !important;
-        padding: 0.2rem 0.4rem !important;
-        font-size: 0.78rem;
-        cursor: pointer;
-    }
-    .rag-chat__reset:hover:not(:disabled) {
-        color: var(--heading) !important;
-        background: none !important;
-    }
-    .rag-chat__refusal {
-        color: #b54545;
-        font-style: italic;
-    }
-    .rag-chat__structured {
-        background: var(--bg);
-        color: var(--text);
-        padding: 0.6rem 0.75rem;
-        border-radius: 3px;
-        font-family: var(--mono);
-        font-size: 0.82rem;
-        line-height: 1.5;
-        white-space: pre-wrap;
-        overflow-x: auto;
-    }
-    .rag-chat__loader {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.95rem;
-        line-height: 1.55;
-        color: var(--loader-color, var(--text-mid));
-    }
-    .rag-chat__loader-glyph {
-        display: inline-block;
-        animation: ragChatLoaderSpin 1.6s linear infinite;
-    }
-    .rag-chat__loader-verb,
-    .rag-chat__loader-ellipsis {
-        display: inline-block;
-    }
-    @keyframes ragChatLoaderSpin {
-        from { transform: rotate(0deg); }
-        to   { transform: rotate(360deg); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .rag-chat__loader-glyph {
-            animation: none;
-        }
-    }
+    /* Colors and the font come from static/site.css. */
+    .rag-chat { max-width: 720px; margin-bottom: 40px; border: 1.5px solid var(--accent); background: var(--page); font-size: 16px; line-height: 1.5; }
+    .rag-chat button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .rag-chat button:disabled { opacity: .5; cursor: default; }
+
+    .rag-chat__header { display: flex; justify-content: space-between; min-height: 40px; background: var(--bar); color: var(--on-bar); font-size: 14px; }
+    .rag-chat__header button { padding: 0 14px; }
+    .rag-chat__header button:hover:not(:disabled) { background: #ffffff59; }
+    .rag-chat__header button:active:not(:disabled) { background: #0000002e; }
+    .rag-chat :focus-visible { outline-offset: -4px; }
+
+    .rag-chat__messages { display: flex; flex-direction: column; min-height: 128px; max-height: 384px; overflow-y: auto; }
+    .rag-chat__empty { margin: auto; padding: 14px; text-align: center; }
+    .rag-chat__msg { padding: 12px 14px; }
+    .rag-chat__msg + .rag-chat__msg { border-top: 1.5px solid var(--accent); }
+    .rag-chat__msg--assistant { background: color-mix(in srgb, var(--accent) 14%, var(--page)); }
+    .rag-chat__msg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; font-size: 14px; }
+    .rag-chat__msg-meta { display: flex; align-items: center; gap: 4px; }
+    .rag-chat__msg-body p { white-space: pre-wrap; }
+    .rag-chat__role { font-weight: 600; }
+    .rag-chat__role::first-letter { text-transform: uppercase; }
+    .rag-chat__role { display: inline-block; }
+    .rag-chat__time { font-variant-numeric: tabular-nums; }
+    .rag-chat :is(.rag-chat__speak, .rag-chat__mic) { width: 34px; height: 34px; }
+    .rag-chat :is(.rag-chat__speak, .rag-chat__mic):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 28%, var(--page)); }
+    .rag-chat :is(.rag-chat__speak--active, .rag-chat__mic--active, .rag-chat__speak:active, .rag-chat__mic:active) { background: var(--accent); color: var(--on-accent); }
+    .rag-chat__error { padding: 12px 14px; border-top: 1.5px solid var(--accent); font-weight: 600; }
+    .rag-chat__refusal { font-style: italic; }
+    .rag-chat__structured { padding: 14px; border: 1.5px solid var(--accent); font: 14px/1.5 var(--mono); white-space: pre-wrap; overflow-x: auto; }
+
+    .rag-chat__form { display: flex; align-items: flex-end; gap: 10px; padding: 12px 14px; border-top: 1.5px solid var(--accent); }
+    .rag-chat__input-wrap { flex: 1; position: relative; display: flex; }
+    /* Under 16px, iPhones zoom in when you tap it. */
+    .rag-chat textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 136px; padding: 9px 46px 9px 12px; border: 1.5px solid var(--accent); background: var(--page); color: var(--ink); font: 500 16px/1.4 var(--font); resize: none; overflow-y: auto; }
+    .rag-chat textarea::placeholder { color: inherit; opacity: .75; }
+    .rag-chat__mic { position: absolute; right: 5px; bottom: 5px; }
+    .rag-chat__mic--active { animation: rag-chat-pulse 1.2s ease-in-out infinite; }
+    @keyframes rag-chat-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 40%, transparent); } }
+    .rag-chat__dots { display: inline-flex; gap: 3px; }
+    .rag-chat__dots span { width: 4px; height: 4px; background: currentColor; animation: rag-chat-dot 1.4s ease-in-out infinite both; }
+    .rag-chat__dots span:nth-child(2) { animation-delay: .2s; }
+    .rag-chat__dots span:nth-child(3) { animation-delay: .4s; }
+    @keyframes rag-chat-dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+    .rag-chat__status { padding: 0 14px 12px; font-size: 14px; }
+
+    .rag-chat__loader { display: flex; align-items: center; gap: 6px; color: var(--loader-color, var(--ink)); }
+    .rag-chat__loader-glyph { display: inline-block; animation: rag-chat-spin 1.6s linear infinite; }
+    @keyframes rag-chat-spin { to { transform: rotate(360deg); } }
+    @media (max-width: 760px) { .rag-chat .button { padding: 0 14px; } }
+    @media (prefers-reduced-motion: reduce) { .rag-chat * { animation: none !important; } }
 </style>
 
 <script>

@@ -524,7 +524,7 @@ section:not(:last-of-type) { margin-bottom: 40px; }
     box-shadow: 2px 2px 0 color-mix(in srgb, var(--ink) 25%, transparent);
     font-size: 16px;
 }
-.button:hover { background: var(--accent); color: var(--on-accent); }
+.button:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
 .button:active { transform: translate(1px, 1px); box-shadow: none; }
 .button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -838,27 +838,7 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
     .set[aria-hidden], .hold { display: none; }
 }
 
-/* ── Chat demo ──────────────────────────
-   The demo in src/demos/rag_chat has its own styles and uses these names. */
-:root {
-    --bg:         var(--page);
-    --bg-hover:   color-mix(in srgb, var(--ink) 6%, var(--page));
-    --border:     color-mix(in srgb, var(--ink) 25%, var(--page));
-    --text:       var(--ink);
-    --text-mid:   var(--ink);
-    --text-light: var(--ink);
-    --heading:    var(--ink);
-    --green:      var(--ink);
-    --link:       var(--ink);
-    --link-hover: var(--ink);
-    --tag-bg:     color-mix(in srgb, var(--ink) 9%, var(--page));
-    --tag-text:   var(--ink);
-    --pre-bg:     color-mix(in srgb, var(--ink) 9%, var(--page));
-    --pre-text:   var(--ink);
-    --sans:       var(--font);
-    --serif:      var(--font);
-    --ease:       cubic-bezier(0.22, 0.61, 0.36, 1);
-}
+/* The chat demo in src/demos/rag_chat hides until it is ready. */
 [x-cloak] { display: none !important; }
 
 /* ── Pressed: a shade darker than pointed at, and at once ── */
