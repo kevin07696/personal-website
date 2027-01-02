@@ -5,13 +5,13 @@ description: A chatbot that turns a customer’s question into the cars that fit
 link: https://codeberg.org/kevin07696/car-dealership-rag
 image_url: null
 tags:
-- rust
-- rig
-- rag
-- postgres
+- Rust
+- Rig
+- RAG
+- Postgres
 - pgvector
-- llm
-- ai
+- LLM
+- AI
 demo: rag-chat
 is_published: true
 published_at: 2026-04-08T08:33:27.260746430Z

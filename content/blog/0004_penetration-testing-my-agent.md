@@ -4,12 +4,12 @@ title: Penetration Testing My Agent
 short_title: Agent Pen Testing
 image_url: null
 tags:
-- rag
-- llm
-- ai
-- guardrails
-- prompt-injection
-- penetration-testing
+- RAG
+- LLM
+- AI
+- Guardrails
+- Prompt injection
+- Penetration testing
 - car-dealership-rag
 is_published: true
 published_at: 2026-05-25T09:04:05.165476200Z
