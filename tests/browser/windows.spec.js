@@ -172,6 +172,44 @@ test.describe('the next duck', () => {
         await expect(row).toHaveClass(/\blit\b/);
     });
 
+    test('keeps a part lit after you click its number, and a row lights its part', async ({ page }) => {
+        const model = page.locator('.model');
+        await model.getByRole('button', { name: 'Apart' }).click();
+        await expect(model).toHaveAttribute('data-view', 'apart10', { timeout: 10_000 });
+        const number = model.locator('.outline.shown g[data-part="23"] text'), row = model.locator('li[data-part="23"]');
+        await number.click();
+        await expect(row).toBeInViewport();
+        await model.locator('h2').hover();
+        await expect(row).toHaveClass(/\blit\b/);
+        await expect(model.locator('.outline.shown g[data-part="23"]')).toHaveClass(/\blit\b/);
+        // Another row takes over, and a click on empty paper clears it.
+        await model.locator('li[data-part="1"]').click();
+        await model.locator('h2').hover();
+        await expect(row).not.toHaveClass(/\blit\b/);
+        await expect(model.locator('.outline.shown .zone[data-part="1"]').first()).toHaveClass(/\blit\b/);
+        const box = await model.locator('.stage').boundingBox();
+        await page.mouse.click(box.x + 20, box.y + 20);
+        await expect(model.locator('.lit')).toHaveCount(0);
+    });
+
+    for (const [name, width, height] of [['a phone', 390, 844], ['a small phone', 320, 568], ['a phone on its side', 844, 390]]) {
+        test(`keeps the picture in view on ${name} while the list scrolls`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            const model = page.locator('.model'), stage = model.locator('.stage'), list = model.locator('.parts');
+            await model.locator('summary').last().click();
+            const before = await stage.boundingBox(), row = model.locator('li[data-part]').last();
+            await list.hover();
+            await page.mouse.wheel(0, 2000);
+            await expect(row).toBeInViewport({ ratio: 0.98 });
+            expect(await stage.boundingBox()).toEqual(before);
+            await expect(stage).toBeInViewport({ ratio: 0.98 });
+            expect(await list.evaluate((el) => el.clientHeight)).toBeGreaterThan(130);
+            // The window itself has nothing to scroll, so the picture can't leave.
+            expect(await model.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+            await expect(model.getByRole('button', { name: 'Reset' })).toBeInViewport({ ratio: 0.98 });
+        });
+    }
+
     test('keeps the page still, and gives the focus back', async ({ page }) => {
         const before = await page.evaluate(() => scrollY);
         await page.mouse.move(500, 500);

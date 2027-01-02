@@ -28,14 +28,17 @@ function setUp(model, opener) {
     const row = (part) => model.querySelector(`li[data-part="${part}"]`);
 
     // Light up a part in the picture and in the list, and name it beside the pointer.
-    function light(part, pane, pointer) {
+    // A part you clicked stays lit whenever you aren't pointing at another one.
+    let picked = 0;
+    function light(pointed, pane, pointer) {
+        const part = pointed || picked;
         for (const el of all('.lit')) el.classList.remove('lit');
         for (const el of all('.part-name')) el.hidden = true;
         if (!part) return;
         const group = row(part).closest('details');
         (group && !group.open ? group.querySelector('summary') : row(part)).classList.add('lit');
-        for (const zone of all(`.zone[data-part="${part}"]`)) zone.classList.add('lit');
-        if (!pane) return;
+        for (const el of all(`.outline [data-part="${part}"]`)) el.classList.add('lit');
+        if (!pointed || !pane) return;
         const tag = pane.querySelector('.part-name'), box = pane.getBoundingClientRect(), edge = stage.getBoundingClientRect();
         tag.textContent = `${part}  ${row(part).querySelector('span span').textContent}`;
         tag.hidden = false;
@@ -43,20 +46,28 @@ function setUp(model, opener) {
         tag.style.top = Math.max(edge.top + 4, pointer.clientY - 40) - box.top + 'px';
     }
 
+    // Bring a part's row to the middle of the list. Only the list scrolls, so the picture stays in view.
+    const list = model.querySelector('.parts');
     function find(part) {
-        const group = row(part).closest('details');
+        const line = row(part), group = line.closest('details');
         if (group) group.open = true;
-        row(part).scrollIntoView({ block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' });
+        list.scrollTo({ top: line.offsetTop - (list.clientHeight - line.offsetHeight) / 2, behavior: still.matches ? 'auto' : 'smooth' });
     }
 
     let dragged = false;
-    const zoneAt = (e) => e.target.closest('.zone')?.dataset.part;
+    const zoneAt = (e) => e.target.closest('.outline [data-part]')?.dataset.part;
     for (const pane of all('.pane')) {
         pane.addEventListener('pointermove', (e) => light(zoneAt(e), pane, e));
         pane.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') light(); });
-        pane.addEventListener('click', (e) => { const part = !dragged && zoneAt(e); if (part) { find(part); light(part, pane, e); } });
     }
-    const list = model.querySelector('.parts');
+    // Click a part to keep it lit, or empty paper to clear it.
+    stage.addEventListener('click', (e) => {
+        if (dragged) return;
+        picked = zoneAt(e);
+        if (picked) find(picked);
+        light(picked, e.target.closest('.pane'), e);
+    });
+    list.addEventListener('click', (e) => { const line = e.target.closest('li'); if (line) { picked = line.dataset.part; light(); } });
     list.addEventListener('pointerover', (e) => light(e.target.closest('li')?.dataset.part));
     list.addEventListener('pointerleave', () => light());
 
@@ -73,7 +84,7 @@ function setUp(model, opener) {
             svg.setAttribute('class', 'outline');
             svg.dataset.view = name;
             svg.innerHTML = zones.map(([part, d]) => `<path class="zone" data-part="${part}" d="${d}"/>`).join('')
-                + labels.map(([part, x, y, u, v]) => `<g><path d="M${x} ${y}L${u} ${v}"/><circle cx="${x}" cy="${y}" r="4"/><circle class="number" cx="${u}" cy="${v}" r="28"/><text x="${u}" y="${v + 11}">${part}</text></g>`).join('');
+                + labels.map(([part, x, y, u, v]) => `<g data-part="${part}"><path d="M${x} ${y}L${u} ${v}"/><circle cx="${x}" cy="${y}" r="4"/><circle class="number" cx="${u}" cy="${v}" r="28"/><text x="${u}" y="${v + 11}">${part}</text></g>`).join('');
             image(name).after(svg);
         }
         show(model.dataset.view);
@@ -275,6 +286,9 @@ function setUp(model, opener) {
         fit();
         press();
         show('side');
+        picked = 0;
+        light();
+        list.scrollTop = 0;
         for (const group of all('details')) group.open = false;
         model.classList.add('filling');
         model.showModal();
