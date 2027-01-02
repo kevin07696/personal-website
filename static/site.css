@@ -530,8 +530,8 @@ section:not(:last-of-type) { margin-bottom: 40px; }
 
 /* Rows of posts, papers and reading. */
 .entries { margin: 0 -12px; }
-.entry { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 0 18px; align-items: baseline; padding: 11px 12px; border: 1.5px solid transparent; transition: border-color .2s; }
-.entry:is(:hover, :focus-visible, .lit) { border-color: var(--accent); }
+.entry { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 0 18px; align-items: baseline; padding: 12.5px 13.5px; transition: background-color .15s, color .15s; }
+.entry:is(:hover, .lit) { background: color-mix(in srgb, var(--accent) 28%, var(--page)); }
 .entry .when { padding-left: 9px; font-size: 14px; line-height: 24px; }
 .entry.now .when { padding: 0; text-align: center; background: var(--accent); color: var(--on-accent); }
 .entry .what { display: flex; flex-direction: column; gap: 2px; font-size: 16px; line-height: 1.45; }
