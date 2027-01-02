@@ -7,7 +7,7 @@
     {% if !log.is_empty() %}<script type="module" src="{{ crate::assets::url("duck.js") }}"></script>{% endif %}
     {% if has_model %}<script type="module" src="{{ crate::assets::url("model.js") }}"></script>{% endif %}
 {% endblock %}
-{% block prompt %}Point at the sketch to build it{% endblock %}
+{% block prompt %}<span class="with-mouse">Point at the sketch to build it</span><span class="by-touch">{{ card.title }}</span>{% endblock %}
 
 {% block content %}
 {% let slug = &card.slug %}

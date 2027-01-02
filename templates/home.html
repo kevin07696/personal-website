@@ -2,7 +2,7 @@
 
 {% block head %}<script type="module" src="{{ crate::assets::url("sketch.js") }}"></script>{% endblock %}
 
-{% block prompt %}Point at a sketch to build it{% endblock %}
+{% block prompt %}<span class="with-mouse">Point at a sketch to build it</span><span class="by-touch">Home</span>{% endblock %}
 
 {% block latest %}{% if let Some(latest) = latest %}<button class="latest" type="button" aria-expanded="false" aria-controls="events"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4"/></svg><span>{{ latest }}</span></button>{% endif %}{% endblock %}
 

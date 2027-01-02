@@ -295,6 +295,9 @@ main {
     font-variant-numeric: tabular-nums;
 }
 .prompt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Nothing to point with on a phone, so it gets the page's name. */
+.by-touch { display: none; }
+@media (hover: none) { .with-mouse { display: none; } .by-touch { display: inline; } }
 .readout { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .position { min-width: 122px; text-align: right; white-space: pre; }
 .hint { overflow: hidden; text-overflow: ellipsis; }
