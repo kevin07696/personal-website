@@ -84,7 +84,7 @@ function setUp(model, opener) {
         light(picked, e.target.closest('.pane'), e);
         if (picked) approach(picked, e);
     });
-    list.addEventListener('click', (e) => { const line = e.target.closest('[data-part]'); if (line) { picked = line.dataset.part; light(); approach(picked); } });
+    list.addEventListener('click', (e) => { const line = e.target.closest('li'); if (line) { picked = line.dataset.part; light(); approach(picked); } });
     list.addEventListener('pointerover', (e) => light(e.target.closest('li')?.dataset.part));
     list.addEventListener('pointerleave', () => light());
 

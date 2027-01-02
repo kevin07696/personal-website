@@ -39,6 +39,14 @@ test('the moving ducks move', async ({ page }) => {
     }
 });
 
+test('offers the print files', async ({ page }) => {
+    await page.goto('/projects/microduck');
+    const links = page.locator('.prints a');
+    await expect(links).toHaveCount(12);
+    await expect(page.locator('.prints')).toContainText('3.0 MB');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.prints td:last-child').nth(1).click({ force: true })]);
+    expect(download.suggestedFilename()).toBe('1a_cream_PLA_head_top.3mf');
+});
 test.describe('the next duck', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/projects/microduck');
@@ -55,19 +63,6 @@ test.describe('the next duck', () => {
             await expect(model.locator('.views [aria-pressed="true"]')).toHaveCount(1);
         }
         await expect(model.getByRole('button', { name: 'Turn right' })).toBeDisabled();
-        const { violations } = await new AxeBuilder({ page }).include('.model').analyze();
-        expect(violations).toEqual([]);
-    });
-
-    test('offers its print files', async ({ page }) => {
-        const prints = page.locator('.model .prints'), links = prints.locator('li a');
-        await prints.locator('summary').click();
-        await expect(links).toHaveCount(12);
-        await expect(links.first()).toContainText('3.0 MB');
-        const [download] = await Promise.all([page.waitForEvent('download'), links.nth(1).click()]);
-        expect(download.suggestedFilename()).toBe('1a_cream_PLA_head_top.3mf');
-        // Downloading leaves the picture alone.
-        await expect(page.locator('.zone.lit')).toHaveCount(0);
         const { violations } = await new AxeBuilder({ page }).include('.model').analyze();
         expect(violations).toEqual([]);
     });
@@ -251,9 +246,9 @@ test.describe('the next duck', () => {
             await page.setViewportSize({ width, height });
             const model = page.locator('.model'), stage = model.locator('.stage'), list = model.locator('.parts');
             await model.locator('summary').last().click();
-            const before = await stage.boundingBox(), row = model.locator('.prints li').last();
+            const before = await stage.boundingBox(), row = model.locator('li[data-part]').last();
             await list.hover();
-            await page.mouse.wheel(0, 4000);
+            await page.mouse.wheel(0, 2000);
             await expect(row).toBeInViewport({ ratio: 0.98 });
             expect(await stage.boundingBox()).toEqual(before);
             await expect(stage).toBeInViewport({ ratio: 0.98 });

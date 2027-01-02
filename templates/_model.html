@@ -31,16 +31,6 @@
             </ul>
             {% if group.name.is_some() %}</details>{% endif %}
             {% endfor %}
-            {% if let Some(prints) = model.prints %}
-            <details name="parts" class="prints"><summary data-hint="Print files: open or close this group"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg><span>Print files</span><b>{{ prints.files.len() }}</b></summary>
-            <p>{{ prints.credit|safe }}</p>
-            <ul>
-                <li><a href="{{ crate::assets::url(model.print(prints.all)) }}" download data-hint="Print files: download them all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>All of them<small>One zip</small></span><b>{{ model.print_size(prints.all) }}</b></a></li>
-                {% for print in prints.files %}
-                <li><a href="{{ crate::assets::url(model.print(print.file)) }}" download data-hint="Print file: download {{ print.file }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>{{ print.name }}<small>{{ print.detail }}</small></span><b>{{ model.print_size(print.file) }}</b></a></li>
-                {% endfor %}
-            </ul></details>
-            {% endif %}
         </div>
     </div>
     <div class="controls">

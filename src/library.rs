@@ -131,18 +131,10 @@ pub struct Model {
 /// Files for printing a model, in `static/models/<slug>/print/`.
 #[derive(Deserialize)]
 pub struct Prints {
-    /// One zip with every file in it.
-    pub all: String,
-    pub files: Vec<Print>,
+    /// The first is a zip with all the others in it.
+    pub files: Vec<String>,
     /// Who made the original, and the license. HTML, so it can link.
     pub credit: String,
-}
-
-#[derive(Deserialize)]
-pub struct Print {
-    pub file: String,
-    pub name: String,
-    pub detail: String,
 }
 
 impl Model {
@@ -315,8 +307,7 @@ mod tests {
                 }
             }
             if let Some(prints) = &model.prints {
-                let names = prints.files.iter().map(|print| &print.file);
-                for file in names.chain([&prints.all]) {
+                for file in &prints.files {
                     exists(&format!("static/{}", model.print(file)));
                 }
             }
