@@ -8,8 +8,8 @@ All notable changes to this project are documented in this file.
 - About, Papers and Reading pages. Papers are full web pages with a PDF to download.
 - Project logs: dated updates with moving sketches, photos and videos that open in a big view.
 - A window that takes a model apart: solid, cut open, apart and wired, with a parts list, and
-  parts that name themselves when you point at them. Click a part to find it in the list, which
-  scrolls on its own so the picture stays in view. Models are in `content/models/` and
+  parts that name themselves when you point at them. Click a part to zoom in on it and find it
+  in the list, which scrolls on its own so the picture stays in view. Models are in `content/models/` and
   `static/models/`. Turn a model with the arrow keys or a swipe, and pinch or scroll to zoom in.
   The cut always opens the side facing you. Only what is in use gets downloaded, and zooming in
   gets a sharper picture.

@@ -677,12 +677,18 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
 .zone { fill: transparent; cursor: pointer; }
-.zone.lit { fill: color-mix(in srgb, var(--accent) 30%, transparent); stroke: #16181c; stroke-width: 5; stroke-linejoin: round; }
-.wiring .zone.lit { stroke-width: 7; }
-.outline g { stroke: #16181c; stroke-width: 2.4; fill: #fff; cursor: pointer; }
+.zone.lit { fill: color-mix(in srgb, var(--accent) 35%, transparent); stroke: var(--accent); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* Screws are only a few pixels wide. An unseen shape around them makes them easier to hit, and lit they're solid. */
+.zone.tiny { pointer-events: none; }
+.zone.tiny.lit { fill: var(--accent); stroke-width: 2px; }
+.reach { fill: none; stroke: none; stroke-width: 12px; vector-effect: non-scaling-stroke; pointer-events: all; cursor: pointer; }
+.outline g { stroke: #16181c; stroke-width: calc(2.4px * var(--less, 1)); fill: #fff; pointer-events: none; }
+.outline g :is(.number, text) { pointer-events: auto; cursor: pointer; }
+.outline g circle { r: calc(4px * var(--less, 1)); }
+.outline g .number { r: calc(28px * var(--less, 1)); }
 .outline g.lit .number { fill: var(--accent); }
 .outline { z-index: 1; }
-.outline text { fill: #16181c; stroke: none; font: 600 34px var(--font); text-anchor: middle; }
+.outline text { fill: #16181c; stroke: none; font: 600 34px var(--font); font-size: calc(34px * var(--less, 1)); text-anchor: middle; dominant-baseline: central; }
 .outline g.lit text { fill: var(--on-accent); }
 .part-name { position: absolute; z-index: 1; padding: 4px 10px; background: #16181c; color: #fff; font-size: 16px; line-height: 1.4; white-space: pre; pointer-events: none; }
 
@@ -732,8 +738,8 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
     /* The wiring is wide, so it scrolls sideways at a readable size. */
     .model[data-view="wire"] .stage { place-items: safe center start; overflow-x: auto; }
     .wiring { width: calc(var(--tall) * 1.3065 * var(--zoom, 1)); }
-    .outline text { font-size: 44px; }
-    .outline .number { r: 36px; }
+    .outline text { font-size: calc(44px * var(--less, 1)); }
+    .outline g .number { r: calc(36px * var(--less, 1)); }
 }
 /* A phone on its side: the list goes beside the picture, and the buttons in one row. */
 @media (max-width: 900px) and (max-height: 520px) {

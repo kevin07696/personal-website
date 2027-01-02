@@ -183,13 +183,54 @@ test.describe('the next duck', () => {
         await expect(row).toHaveClass(/\blit\b/);
         await expect(model.locator('.outline.shown g[data-part="23"]')).toHaveClass(/\blit\b/);
         // Another row takes over, and a click on empty paper clears it.
+        await page.keyboard.press('0');
         await model.locator('li[data-part="1"]').click();
+        await page.keyboard.press('0');
         await model.locator('h2').hover();
         await expect(row).not.toHaveClass(/\blit\b/);
         await expect(model.locator('.outline.shown .zone[data-part="1"]').first()).toHaveClass(/\blit\b/);
         const box = await model.locator('.stage').boundingBox();
         await page.mouse.click(box.x + 20, box.y + 20);
         await expect(model.locator('.lit')).toHaveCount(0);
+    });
+
+    test('zooms in on the part you click, and back out when you click it again', async ({ page }) => {
+        const model = page.locator('.model'), stage = model.locator('.stage');
+        const width = () => model.locator('.solid').evaluate((el) => el.offsetWidth), before = await width();
+        await page.keyboard.press('0');
+        await model.getByRole('button', { name: 'Apart' }).click();
+        await expect(model).toHaveAttribute('data-view', 'apart0', { timeout: 10_000 });
+        // A screw is only a few pixels wide, so a near miss still counts.
+        const screw = await page.waitForFunction(() => {
+            const zone = document.querySelector('.outline.shown .zone[data-part="23"]');
+            if (!zone) return false;
+            const on = zone.ownerSVGElement.getBoundingClientRect();
+            for (const outline of zone.getAttribute('d').split('z').filter(Boolean)) {
+                const n = outline.match(/-?\d+/g).map(Number), xs = [n[0]], ys = [n[1]];
+                for (let i = 2; i < n.length; i += 2) { xs.push(xs.at(-1) + n[i]); ys.push(ys.at(-1) + n[i + 1]); }
+                const middle = (all) => (Math.min(...all) + Math.max(...all)) / 2;
+                const x = on.left + middle(xs) / 1640 * on.width + 3, y = on.top + middle(ys) / 1640 * on.height - 3;
+                // One near an edge can't move to the middle.
+                const inside = Math.abs(x - on.left - on.width / 2) < on.width * .3 && Math.abs(y - on.top - on.height / 2) < on.height * .3;
+                if (inside && document.elementFromPoint(x, y).dataset.part === '23') return { x, y };
+            }
+        });
+        const { x, y } = await screw.jsonValue();
+        await page.mouse.click(x, y);
+        await expect(model.locator('li[data-part="23"]')).toHaveClass(/\blit\b/);
+        await expect.poll(width).toBeGreaterThan(before * 4);
+        await page.waitForTimeout(600);
+        // It's in the middle now, in solid yellow.
+        const box = await stage.boundingBox(), middle = [box.x + box.width / 2, box.y + box.height / 2];
+        expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).dataset.part, middle)).toBe('23');
+        const [fill, accent] = await model.locator('.outline.shown .tiny.lit').evaluate((el) => {
+            const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color: var(--accent)' })), color = getComputedStyle(probe).color;
+            probe.remove();
+            return [getComputedStyle(el).fill, color];
+        });
+        expect(fill).toBe(accent);
+        await page.mouse.click(...middle);
+        await expect.poll(width).toBe(before);
     });
 
     for (const [name, width, height] of [['a phone', 390, 844], ['a small phone', 320, 568], ['a phone on its side', 844, 390]]) {

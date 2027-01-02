@@ -55,19 +55,24 @@ function setUp(model, opener) {
     }
 
     let dragged = false;
+    // After a click the picture moves under a mouse that doesn't. That isn't pointing at something new.
+    let rests = '';
+    const spotOf = (e) => `${Math.round(e.clientX)} ${Math.round(e.clientY)}`;
     const zoneAt = (e) => e.target.closest('.outline [data-part]')?.dataset.part;
     for (const pane of all('.pane')) {
-        pane.addEventListener('pointermove', (e) => light(zoneAt(e), pane, e));
+        pane.addEventListener('pointermove', (e) => { if (rests !== spotOf(e)) { rests = ''; light(zoneAt(e), pane, e); } });
         pane.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') light(); });
     }
     // Click a part to keep it lit, or empty paper to clear it.
     stage.addEventListener('click', (e) => {
         if (dragged) return;
         picked = zoneAt(e);
+        rests = spotOf(e);
         if (picked) find(picked);
         light(picked, e.target.closest('.pane'), e);
+        if (picked) approach(picked, e);
     });
-    list.addEventListener('click', (e) => { const line = e.target.closest('li'); if (line) { picked = line.dataset.part; light(); } });
+    list.addEventListener('click', (e) => { const line = e.target.closest('li'); if (line) { picked = line.dataset.part; light(); approach(picked); } });
     list.addEventListener('pointerover', (e) => light(e.target.closest('li')?.dataset.part));
     list.addEventListener('pointerleave', () => light());
 
@@ -83,8 +88,8 @@ function setUp(model, opener) {
             svg.setAttribute('aria-hidden', 'true');
             svg.setAttribute('class', 'outline');
             svg.dataset.view = name;
-            svg.innerHTML = zones.map(([part, d]) => `<path class="zone" data-part="${part}" d="${d}"/>`).join('')
-                + labels.map(([part, x, y, u, v]) => `<g data-part="${part}"><path d="M${x} ${y}L${u} ${v}"/><circle cx="${x}" cy="${y}" r="4"/><circle class="number" cx="${u}" cy="${v}" r="28"/><text x="${u}" y="${v + 11}">${part}</text></g>`).join('');
+            svg.innerHTML = zones.map(([part, d, tiny]) => `<path class="zone${tiny ? ' tiny' : ''}" data-part="${part}" d="${d}"/>${tiny ? `<path class="reach" data-part="${part}" d="${d}"/>` : ''}`).join('')
+                + labels.map(([part, x, y, u, v]) => `<g data-part="${part}"><path d="M${x} ${y}L${u} ${v}"/><circle cx="${x}" cy="${y}" r="4"/><circle class="number" cx="${u}" cy="${v}" r="28"/><text x="${u}" y="${v}">${part}</text></g>`).join('');
             image(name).after(svg);
         }
         show(model.dataset.view);
@@ -166,7 +171,7 @@ function setUp(model, opener) {
     function look(next) {
         if (mode === next) return;
         const was = mode, moving = model.dataset.view === 'moving';
-        if ((was === 'wire') !== (next === 'wire')) fit();
+        if (close || (was === 'wire') !== (next === 'wire')) fit();
         mode = next;
         press();
         prepare(next);
@@ -180,8 +185,10 @@ function setUp(model, opener) {
         if (mode === 'wire') return;
         angle = (angle + by + TURNS) % TURNS;
         prepare(mode);
-        change([see(mode, angle)]);
+        change([see(mode, angle), follow]);
     }
+    // Zoomed in on a part, keep it in the middle as the model turns.
+    const follow = async () => { if (close) { close = ''; approach(picked); } };
     const press = () => {
         for (const button of all('.views button')) button.setAttribute('aria-pressed', button.dataset.view === mode);
         for (const button of all('[data-turn]')) button.disabled = mode === 'wire';
@@ -189,24 +196,83 @@ function setUp(model, opener) {
     model.querySelector('.views').addEventListener('click', (e) => { const button = e.target.closest('button'); if (button) look(button.dataset.view); });
 
     // ── Zoom ──
+    // Moving the picture yourself, or changing it, stops any movement towards a part.
+    const land = () => { flight++; close = ''; };
     // A bigger picture makes the stage scroll. The spot at x and y stays where it is.
     function zoomTo(to, x, y) {
         const pane = all('.pane').find((el) => el.offsetWidth), frame = stage.getBoundingClientRect(), before = pane.getBoundingClientRect();
         x ??= frame.left + frame.width / 2;
         y ??= frame.top + frame.height / 2;
-        zoom = Math.max(1, Math.min(MAX_ZOOM, to));
-        if (zoom < 1.02) zoom = 1;
-        stage.style.setProperty('--zoom', zoom);
-        stage.classList.toggle('zoomed', zoom > 1);
+        land();
+        setZoom(to);
         const after = pane.getBoundingClientRect();
         stage.scrollLeft += after.left + (x - before.left) / before.width * after.width - x;
         stage.scrollTop += after.top + (y - before.top) / before.height * after.height - y;
         light();
         sharpen();
     }
+    // Zoom in on a part you clicked. Many parts are in several places, so go to the one under
+    // the pointer, else the one its number points at, else the biggest. Clicking the same one
+    // again goes back to the whole picture.
+    let close = '', flight = 0;
+    function pieces(part, svg) {
+        return [...svg.querySelectorAll(`.zone[data-part="${part}"]`)].flatMap((zone) => zone.getAttribute('d').split('z').filter(Boolean).map((d) => {
+            const n = d.match(/-?\d+/g).map(Number), box = { left: n[0], right: n[0], top: n[1], bottom: n[1] };
+            for (let i = 2, [x, y] = n; i < n.length; i += 2) {
+                x += n[i]; y += n[i + 1];
+                box.left = Math.min(box.left, x); box.right = Math.max(box.right, x);
+                box.top = Math.min(box.top, y); box.bottom = Math.max(box.bottom, y);
+            }
+            return box;
+        }));
+    }
+    function approach(part, e) {
+        const svg = model.querySelector('.outline.shown'), boxes = svg ? pieces(part, svg) : [];
+        if (!boxes.length) return;
+        const on = svg.getBoundingClientRect(), { width, height } = svg.viewBox.baseVal, away = (b, x, y) => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+        const size = (b) => (b.right - b.left) * (b.bottom - b.top), dot = svg.querySelector(`g[data-part="${part}"] circle`);
+        const at = e?.target.closest('path[data-part]') ? [(e.clientX - on.left) / on.width * width, (e.clientY - on.top) / on.height * height] : dot && [dot.cx.baseVal.value, dot.cy.baseVal.value];
+        const box = boxes.reduce((a, b) => { const by = at ? away(a, ...at) - away(b, ...at) : 0; return by > 0 || (by === 0 && (at ? size(b) < size(a) : size(b) > size(a))) ? b : a; });
+        const name = [model.dataset.view, part, box.left, box.top].join();
+        if (close === name) { close = ''; return fly(1, .5, .5); }
+        const room = .45 * Math.min(stage.offsetWidth / ((box.right - box.left) * on.width / zoom / width), stage.offsetHeight / ((box.bottom - box.top) * on.height / zoom / height));
+        fly(Math.max(1, Math.min(MAX_ZOOM, room)), ((box.left + box.right) / 2) / width, (box.top + box.bottom) / 2 / height, svg);
+        close = name;
+    }
+    // Move smoothly until that spot of the picture is in the middle of the stage.
+    function fly(to, u, v, from) {
+        const pane = all('.pane').find((el) => el.offsetWidth), id = flight + 1, began = zoom, frame = stage.getBoundingClientRect();
+        const inner = (from ?? pane).getBoundingClientRect(), outer = pane.getBoundingClientRect();
+        // The spot as a share of the pane, which the outline can be narrower than.
+        u = (inner.left + u * inner.width - outer.left) / outer.width;
+        v = (inner.top + v * inner.height - outer.top) / outer.height;
+        const x = outer.left + u * outer.width, y = outer.top + v * outer.height, start = performance.now(), time = still.matches ? 0 : 420;
+        flight = id;
+        for (const el of all('.part-name')) el.hidden = true;
+        const step = (now) => {
+            if (id !== flight) return;
+            const t = time ? Math.min(1, Math.max(0, now - start) / time) : 1, k = t * t * (3 - 2 * t);
+            setZoom(began * (to / began) ** k);
+            const box = pane.getBoundingClientRect();
+            stage.scrollLeft += (box.left + u * box.width - (x + (frame.left + frame.width / 2 - x) * k));
+            stage.scrollTop += (box.top + v * box.height - (y + (frame.top + frame.height / 2 - y) * k));
+            if (t < 1) requestAnimationFrame(step); else sharpen();
+        };
+        step(start);
+    }
+    function setZoom(to) {
+        zoom = Math.max(1, Math.min(MAX_ZOOM, to));
+        if (zoom < 1.02) zoom = 1;
+        stage.style.setProperty('--zoom', zoom);
+        // The numbers grow more slowly than the picture, so they don't cover it.
+        stage.style.setProperty('--less', zoom ** -.7);
+        stage.classList.toggle('zoomed', zoom > 1);
+    }
     function fit() {
+        land();
         zoom = 1;
         stage.style.removeProperty('--zoom');
+        stage.style.removeProperty('--less');
         stage.classList.remove('zoomed');
         stage.scrollTo(0, 0);
     }
@@ -240,11 +306,13 @@ function setUp(model, opener) {
     // A mouse drags the picture. Fingers scroll it by themselves.
     stage.addEventListener('pointerdown', (e) => {
         dragged = false;
+        flight++;
         if (e.pointerType !== 'mouse' || e.button || zoom === 1) return;
         const from = [e.clientX + stage.scrollLeft, e.clientY + stage.scrollTop], start = [e.clientX, e.clientY];
         const move = (e) => {
             if (!dragged && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 4) return;
             dragged = true;
+            close = '';
             stage.classList.add('dragging');
             stage.scrollTo(from[0] - e.clientX, from[1] - e.clientY);
         };
