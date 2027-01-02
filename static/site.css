@@ -842,9 +842,11 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
 [x-cloak] { display: none !important; }
 
 /* ── Pressed: a shade darker than pointed at, and at once ── */
-:is(.prints tbody tr, .parts summary, .controls button, .side a):active { background: var(--accent); color: var(--on-accent); transition: none; }
+:is(.prints tbody tr, .entry, .parts summary, .controls button, .side a):active { background: var(--accent); color: var(--on-accent); transition: none; }
 :is(.link, .text a, .prose a, .bio a, .background a, .fine a, .lost a, .section-head a, .events a, .intro nav a, .button, .viewer button, .hold, .views [aria-pressed="true"], .side [aria-current]):active { background: color-mix(in srgb, var(--accent) 82%, #000); color: var(--on-accent); transition: none; }
 :is(.section-head a, .link, .text a, .prose a, .bio a, .background a, .fine a, .lost a):active { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 82%, #000); }
 :is(.logo, .latest, .model .close):active { background: #0000002e; }
+a.card:active { background: color-mix(in srgb, var(--accent) 28%, transparent); transition: none; }
+:is(.picture, .set button):active img { filter: brightness(.8); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
