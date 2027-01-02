@@ -48,19 +48,19 @@ groups:
       - { name: M3 × 4 mm brass inserts, detail: "4.6 mm wide, melted into the plastic for the thumb screws", count: 3 }
 # Files for printing it, in static/models/next-duck/print/. Their sizes are read from the files.
 prints:
-  all: Microduck_print_files.zip
   files:
-    - { file: 1a_cream_PLA_head_top.3mf, name: Top of the head, detail: Cream PLA }
-    - { file: 1b_cream_PLA_body_shells.3mf, name: Body shells, detail: Cream PLA }
-    - { file: 2_cream_PLA_thighs_and_back.3mf, name: Upper legs and back cover, detail: Cream PLA }
-    - { file: 3_gray_PLA_legs.3mf, name: Hips and lower legs, detail: Gray PLA }
-    - { file: 4a_gray_PLA_head_and_neck.3mf, name: Inside the head and neck, detail: Gray PLA. Measure the legs of your computer’s cooler first. Their height here is a guess }
-    - { file: 4b_gray_PLA_head_turn_and_sensor.3mf, name: Head turn bracket and motion sensor mount, detail: Gray PLA }
-    - { file: 5_orange_PLA_feet_and_head_bottom.3mf, name: Feet and bottom of the head, detail: Orange PLA }
-    - { file: 6_orange_PLA_beak.3mf, name: Beak, detail: Orange PLA }
-    - { file: 7_yellow_PLA_eye.3mf, name: Eye, detail: Yellow PLA }
-    - { file: 8_yellow_TPU_soles_and_beak_pads.3mf, name: Soles and beak pads, detail: Yellow soft TPU }
-    - { file: 9_cream_PETG_battery.3mf, name: Battery bay and door, detail: Cream PETG }
+    - Microduck_bundle.zip
+    - 1a_cream_PLA_head_top.3mf
+    - 1b_cream_PLA_body_shells.3mf
+    - 2_cream_PLA_thighs_and_back.3mf
+    - 3_gray_PLA_legs.3mf
+    - 4a_gray_PLA_head_and_neck.3mf
+    - 4b_gray_PLA_head_turn_and_sensor.3mf
+    - 5_orange_PLA_feet_and_head_bottom.3mf
+    - 6_orange_PLA_beak.3mf
+    - 7_yellow_PLA_eye.3mf
+    - 8_yellow_TPU_soles_and_beak_pads.3mf
+    - 9_cream_PETG_battery.3mf
   # The original's license asks for this credit next to the files.
   credit: >-
     Changed from <a href="https://github.com/pollen-robotics/microduck">Microduck by Pollen

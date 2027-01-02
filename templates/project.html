@@ -54,6 +54,18 @@
         </div>
     </div>
     <div class="text">{{ entry.rest|safe }}</div>
+    {% if let Some(model) = &update.model %}{% if let Some(prints) = &model.prints %}
+    <h3>Print files</h3>
+    <table class="table prints">
+        <thead><tr><th scope="col">Part</th><th scope="col">Size</th></tr></thead>
+        <tbody>
+            {% for file in &prints.files %}
+            <tr><td><a href="{{ crate::assets::url(model.print(file)) }}" download data-hint="Print files: download this {% if file.ends_with("zip") %}bundle of them all{% else %}one{% endif %}">{{ file.replace("_", "_<wbr>")|safe }}</a></td><td>{{ model.print_size(file) }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p class="fine">{{ prints.credit|safe }}</p>
+    {% endif %}{% endif %}
     {% if let Some(gallery) = &update.gallery %}
     <h3>{{ gallery.title }}</h3>
     <ul class="gallery{% if gallery.tall %} tall{% endif %}">
