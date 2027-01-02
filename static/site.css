@@ -677,15 +677,25 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
 .zone { fill: transparent; cursor: pointer; }
-.zone.lit { fill: color-mix(in srgb, var(--accent) 30%, transparent); stroke: #16181c; stroke-width: 5; stroke-linejoin: round; }
-.wiring .zone.lit { stroke-width: 7; }
-.outline g { pointer-events: none; stroke: #16181c; stroke-width: 2.4; fill: #fff; }
-.outline text { fill: #16181c; stroke: none; font: 600 34px var(--font); text-anchor: middle; }
+/* Small parts have no room for a border, so their color is stronger instead. */
+.zone.lit { fill: color-mix(in srgb, var(--accent) 70%, transparent); }
+.zone.lit.bordered { fill: color-mix(in srgb, var(--accent) 35%, transparent); stroke: var(--accent); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* Screws are only a few pixels wide. An unseen shape around them makes them easier to hit. */
+.zone.tiny { pointer-events: none; }
+.reach { fill: none; stroke: none; stroke-width: 12px; vector-effect: non-scaling-stroke; pointer-events: all; cursor: pointer; }
+.outline g { stroke: #16181c; stroke-width: calc(2.4px * var(--less, 1)); fill: #fff; pointer-events: none; }
+.outline g :is(.number, text) { pointer-events: auto; cursor: pointer; }
+.outline g circle { r: calc(4px * var(--less, 1)); }
+.outline g .number { r: calc(28px * var(--less, 1)); }
+.outline g.lit .number { fill: var(--accent); }
+.outline { z-index: 1; }
+.outline text { fill: #16181c; stroke: none; font: 600 34px var(--font); font-size: calc(34px * var(--less, 1)); text-anchor: middle; dominant-baseline: central; }
+.outline g.lit text { fill: var(--on-accent); }
 .part-name { position: absolute; z-index: 1; padding: 4px 10px; background: #16181c; color: #fff; font-size: 16px; line-height: 1.4; white-space: pre; pointer-events: none; }
 
-.parts { align-self: start; max-height: calc(var(--tall) - 32px); margin: 16px 16px 16px 0; overflow-y: auto; border: 1.5px solid var(--line); background: var(--paper); }
+.parts { position: relative; align-self: start; max-height: calc(var(--tall) - 32px); margin: 16px 16px 16px 0; overflow-y: auto; border: 1.5px solid var(--line); background: var(--paper); }
 .parts ul { list-style: none; }
-.parts :is(li, summary) { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 44px; padding: 5px 12px 5px 8px; font-size: 16px; line-height: 1.3; }
+.parts :is([data-part], summary, .prints li a) { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 44px; padding: 5px 12px 5px 8px; font-size: 16px; line-height: 1.3; }
 .parts :is(li + li, ul + *, details + *, details ul) { border-top: 1.5px solid color-mix(in srgb, var(--line) 45%, transparent); }
 .parts summary { font-weight: 600; cursor: pointer; list-style: none; }
 .parts summary::-webkit-details-marker { display: none; }
@@ -696,6 +706,10 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
 .parts b { font-weight: 500; }
 .parts small { display: block; font-size: 14px; }
 .parts .lit { background: var(--accent); color: var(--on-accent); }
+.prints p { padding: 10px 14px; border-top: 1.5px solid color-mix(in srgb, var(--line) 45%, transparent); font-size: 14px; line-height: 1.4; }
+.prints p a { text-decoration: underline; }
+.prints li a:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.prints li svg { width: 20px; height: 20px; justify-self: center; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Nine even buttons: four views, then turn, zoom and reset. */
 .controls { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); background: var(--tool); color: var(--on-tool); }
@@ -715,23 +729,35 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
     .handles button { padding: 4px 2px; font-size: 17px; }
 }
 @media (max-width: 900px) {
-    .model { --tall: 60vh; width: 100vw; max-height: 100vh; max-height: 100dvh; border: 0; }
+    /* The window fills the screen. The picture keeps the top of it, and only the list below scrolls. */
+    .model { --tall: 44vh; width: 100vw; height: 100vh; height: 100dvh; max-height: none; overflow: hidden; border: 0; }
     .model[open] { display: flex; flex-direction: column; }
-    .model-head { position: sticky; top: 0; z-index: 2; grid-template-columns: minmax(0, 1fr) 20%; }
+    .model-head { flex: none; grid-template-columns: minmax(0, 1fr) 20%; }
     .model .model-head h3 { display: none; }
-    .model-body { grid-template-columns: minmax(0, 1fr); }
-    .parts { max-height: none; margin: 0 12px 16px; }
-    .controls { position: sticky; bottom: 0; z-index: 2; grid-template-columns: minmax(0, 1fr); }
+    .model-body { flex: 1; min-height: 0; grid-template: var(--tall) minmax(0, 1fr) / minmax(0, 1fr); }
+    .parts { max-height: calc(100% - 12px); margin: 0 12px; }
+    .controls { flex: none; grid-template-columns: minmax(0, 1fr); }
     .handles { order: -1; }
     .handles button { min-height: 50px; }
     .views button { gap: 3px; min-height: 68px; }
     /* The wiring is wide, so it scrolls sideways at a readable size. */
     .model[data-view="wire"] .stage { place-items: safe center start; overflow-x: auto; }
     .wiring { width: calc(var(--tall) * 1.3065 * var(--zoom, 1)); }
-    .outline text { font-size: 44px; }
-    .outline .number { r: 36px; }
+    .outline text { font-size: calc(44px * var(--less, 1)); }
+    .outline g .number { r: calc(36px * var(--less, 1)); }
 }
-@media (max-height: 620px) { .model { --tall: max(300px, 100vh - 154px); } }
+/* A phone on its side: the list goes beside the picture, and the buttons in one row. */
+@media (max-width: 900px) and (max-height: 520px) {
+    .model { --tall: calc(100vh - 94px); }
+    .model-body { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 38%; }
+    .stage { height: 100%; }
+    .parts { max-height: calc(100% - 16px); margin: 8px 8px 8px 0; }
+    .controls { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
+    .handles { order: 0; }
+    .views svg { display: none; }
+    .controls button, .views button { min-height: 48px; font-size: 16px; }
+}
+@media (min-width: 901px) and (max-height: 620px) { .model { --tall: max(200px, 100vh - 154px); } }
 @media (prefers-reduced-motion: reduce) { .filling :is(.ghost, .shown) { animation: none; } }
 
 /* ── About ──────────────────────────── */

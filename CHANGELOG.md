@@ -7,9 +7,14 @@ All notable changes to this project are documented in this file.
 ### Added
 - About, Papers and Reading pages. Papers are full web pages with a PDF to download.
 - Project logs: dated updates with moving sketches, photos and videos that open in a big view.
-- A window that takes a model apart: solid, cut in half, apart and wired, with a parts list, and parts that name themselves
-  when you point at them. Models are in `content/models/` and `static/models/`. Turn a
-  model with the arrow keys or a swipe, and pinch or scroll to zoom in on any view.
+- A window that takes a model apart: solid, cut open, apart and wired, with a parts list, and
+  parts that name themselves when you point at them. Click a part to zoom in on it and find it
+  in the list, which scrolls on its own so the picture stays in view. Models are in `content/models/` and
+  `static/models/`. Turn a model with the arrow keys or a swipe, and pinch or scroll to zoom in.
+  The cut always opens the side facing you. Only what is in use gets downloaded, and zooming in
+  gets a sharper picture.
+- Print files in that window: every printed part as 3MF files, one at a time or all in a zip, with
+  the credit and license of the original.
 - New look on every page: a CAD-style toolbar, a drawing grid, a side list that shows where you
   are, and a bottom bar with hints and the pointer position.
 - New homepage. Project sketches build into 3D parts when you point at them, and the photo turns

@@ -43,7 +43,7 @@ test.describe('the next duck', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/projects/microduck');
         await page.locator('.open-model').click();
-        await expect(page.locator('.outline')).toHaveCount(14);
+        await expect(page.locator('.outline')).toHaveCount(13);
     });
 
     test('shows every view', async ({ page }) => {
@@ -55,6 +55,19 @@ test.describe('the next duck', () => {
             await expect(model.locator('.views [aria-pressed="true"]')).toHaveCount(1);
         }
         await expect(model.getByRole('button', { name: 'Turn right' })).toBeDisabled();
+        const { violations } = await new AxeBuilder({ page }).include('.model').analyze();
+        expect(violations).toEqual([]);
+    });
+
+    test('offers its print files', async ({ page }) => {
+        const prints = page.locator('.model .prints'), links = prints.locator('li a');
+        await prints.locator('summary').click();
+        await expect(links).toHaveCount(12);
+        await expect(links.first()).toContainText('3.0 MB');
+        const [download] = await Promise.all([page.waitForEvent('download'), links.nth(1).click()]);
+        expect(download.suggestedFilename()).toBe('1a_cream_PLA_head_top.3mf');
+        // Downloading leaves the picture alone.
+        await expect(page.locator('.zone.lit')).toHaveCount(0);
         const { violations } = await new AxeBuilder({ page }).include('.model').analyze();
         expect(violations).toEqual([]);
     });
@@ -135,6 +148,25 @@ test.describe('the next duck', () => {
         expect(await width()).toBeGreaterThan(before * 1.4);
     });
 
+    test('gets a sharper picture once you zoom in, and only then', async ({ page }) => {
+        const model = page.locator('.model'), large = [];
+        page.on('request', (request) => { if (request.url().includes('-large')) large.push(request.url().match(/([a-z0-9]+)-large/)[1]); });
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForTimeout(400);
+        expect(large).toEqual([]);
+        for (let i = 0; i < 3; i++) await page.keyboard.press('+');
+        const sharp = model.locator('img.shown[src*="-large"]');
+        await expect(sharp).toHaveAttribute('data-view', 'solid11');
+        expect(await sharp.evaluate((img) => img.naturalHeight)).toBe(4920);
+        // Each angle gets its own, and the parts still answer on top of it.
+        await page.keyboard.press('ArrowLeft');
+        await expect(sharp).toHaveAttribute('data-view', 'solid0');
+        await expect(model.locator('img[src*="-large"]')).toHaveCount(1);
+        const box = await model.locator('.stage').boundingBox();
+        expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y).closest('.outline')), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
+        expect(large).toEqual(['solid11', 'solid0']);
+    });
+
     test('names the part you point at, and finds it in the list', async ({ page }) => {
         // Look for a spot where a part isn't covered by another one.
         const spot = await page.waitForFunction(() => {
@@ -152,6 +184,85 @@ test.describe('the next duck', () => {
         await expect(row).toBeVisible();
         await expect(row).toHaveClass(/\blit\b/);
     });
+
+    test('keeps a part lit after you click its number, and a row lights its part', async ({ page }) => {
+        const model = page.locator('.model');
+        await model.getByRole('button', { name: 'Apart' }).click();
+        await expect(model).toHaveAttribute('data-view', 'apart10', { timeout: 10_000 });
+        const number = model.locator('.outline.shown g[data-part="23"] text'), row = model.locator('li[data-part="23"]');
+        await number.click();
+        await expect(row).toBeInViewport();
+        await model.locator('h2').hover();
+        await expect(row).toHaveClass(/\blit\b/);
+        await expect(model.locator('.outline.shown g[data-part="23"]')).toHaveClass(/\blit\b/);
+        // Another row takes over, and a click on empty paper clears it.
+        await page.keyboard.press('0');
+        await model.locator('li[data-part="1"]').click();
+        await page.keyboard.press('0');
+        await model.locator('h2').hover();
+        await expect(row).not.toHaveClass(/\blit\b/);
+        await expect(model.locator('.outline.shown .zone[data-part="1"]').first()).toHaveClass(/\blit\b/);
+        const box = await model.locator('.stage').boundingBox();
+        await page.mouse.click(box.x + 20, box.y + 20);
+        await expect(model.locator('.lit')).toHaveCount(0);
+    });
+
+    test('zooms in on the part you click, and back out when you click it again', async ({ page }) => {
+        const model = page.locator('.model'), stage = model.locator('.stage');
+        const width = () => model.locator('.solid').evaluate((el) => el.offsetWidth), before = await width();
+        await page.keyboard.press('0');
+        await model.getByRole('button', { name: 'Apart' }).click();
+        await expect(model).toHaveAttribute('data-view', 'apart0', { timeout: 10_000 });
+        // A screw is only a few pixels wide, so a near miss still counts.
+        const screw = await page.waitForFunction(() => {
+            const zone = document.querySelector('.outline.shown .zone[data-part="23"]');
+            if (!zone) return false;
+            const on = zone.ownerSVGElement.getBoundingClientRect();
+            for (const outline of zone.getAttribute('d').split('z').filter(Boolean)) {
+                const n = outline.match(/-?\d+/g).map(Number), xs = [n[0]], ys = [n[1]];
+                for (let i = 2; i < n.length; i += 2) { xs.push(xs.at(-1) + n[i]); ys.push(ys.at(-1) + n[i + 1]); }
+                const middle = (all) => (Math.min(...all) + Math.max(...all)) / 2;
+                const x = on.left + middle(xs) / 1640 * on.width + 3, y = on.top + middle(ys) / 1640 * on.height - 3;
+                // One near an edge can't move to the middle.
+                const inside = Math.abs(x - on.left - on.width / 2) < on.width * .3 && Math.abs(y - on.top - on.height / 2) < on.height * .3;
+                if (inside && document.elementFromPoint(x, y).dataset.part === '23') return { x, y };
+            }
+        });
+        const { x, y } = await screw.jsonValue();
+        await page.mouse.click(x, y);
+        await expect(model.locator('li[data-part="23"]')).toHaveClass(/\blit\b/);
+        await expect.poll(width).toBeGreaterThan(before * 4);
+        await page.waitForTimeout(600);
+        // It's in the middle now.
+        const box = await stage.boundingBox(), middle = [box.x + box.width / 2, box.y + box.height / 2];
+        expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).dataset.part, middle)).toBe('23');
+        // Too small for a border, it only gets a color. A servo is big enough for both.
+        const border = (part) => model.locator(`.outline.shown .zone.lit[data-part="${part}"]`).evaluate((el) => getComputedStyle(el).stroke);
+        expect(await border(23)).toBe('none');
+        await page.mouse.click(...middle);
+        await expect.poll(width).toBe(before);
+        await model.locator('li[data-part="1"]').click();
+        await expect.poll(width).toBeGreaterThan(before);
+        await expect.poll(() => border(1)).not.toBe('none');
+    });
+
+    for (const [name, width, height] of [['a phone', 390, 844], ['a small phone', 320, 568], ['a phone on its side', 844, 390]]) {
+        test(`keeps the picture in view on ${name} while the list scrolls`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            const model = page.locator('.model'), stage = model.locator('.stage'), list = model.locator('.parts');
+            await model.locator('summary').last().click();
+            const before = await stage.boundingBox(), row = model.locator('.prints li').last();
+            await list.hover();
+            await page.mouse.wheel(0, 4000);
+            await expect(row).toBeInViewport({ ratio: 0.98 });
+            expect(await stage.boundingBox()).toEqual(before);
+            await expect(stage).toBeInViewport({ ratio: 0.98 });
+            expect(await list.evaluate((el) => el.clientHeight)).toBeGreaterThan(130);
+            // The window itself has nothing to scroll, so the picture can't leave.
+            expect(await model.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+            await expect(model.getByRole('button', { name: 'Reset' })).toBeInViewport({ ratio: 0.98 });
+        });
+    }
 
     test('keeps the page still, and gives the focus back', async ({ page }) => {
         const before = await page.evaluate(() => scrollY);
