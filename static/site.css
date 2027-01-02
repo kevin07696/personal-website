@@ -677,10 +677,11 @@ section.log-entry { margin: 0; padding-top: 34px; border-top: 1.5px solid var(--
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
 .zone { fill: transparent; cursor: pointer; }
-.zone.lit { fill: color-mix(in srgb, var(--accent) 35%, transparent); stroke: var(--accent); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-/* Screws are only a few pixels wide. An unseen shape around them makes them easier to hit, and lit they're solid. */
+/* Small parts have no room for a border, so their color is stronger instead. */
+.zone.lit { fill: color-mix(in srgb, var(--accent) 70%, transparent); }
+.zone.lit.bordered { fill: color-mix(in srgb, var(--accent) 35%, transparent); stroke: var(--accent); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* Screws are only a few pixels wide. An unseen shape around them makes them easier to hit. */
 .zone.tiny { pointer-events: none; }
-.zone.tiny.lit { fill: var(--accent); stroke-width: 2px; }
 .reach { fill: none; stroke: none; stroke-width: 12px; vector-effect: non-scaling-stroke; pointer-events: all; cursor: pointer; }
 .outline g { stroke: #16181c; stroke-width: calc(2.4px * var(--less, 1)); fill: #fff; pointer-events: none; }
 .outline g :is(.number, text) { pointer-events: auto; cursor: pointer; }

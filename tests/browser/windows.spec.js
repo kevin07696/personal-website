@@ -220,17 +220,17 @@ test.describe('the next duck', () => {
         await expect(model.locator('li[data-part="23"]')).toHaveClass(/\blit\b/);
         await expect.poll(width).toBeGreaterThan(before * 4);
         await page.waitForTimeout(600);
-        // It's in the middle now, in solid yellow.
+        // It's in the middle now.
         const box = await stage.boundingBox(), middle = [box.x + box.width / 2, box.y + box.height / 2];
         expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).dataset.part, middle)).toBe('23');
-        const [fill, accent] = await model.locator('.outline.shown .tiny.lit').evaluate((el) => {
-            const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color: var(--accent)' })), color = getComputedStyle(probe).color;
-            probe.remove();
-            return [getComputedStyle(el).fill, color];
-        });
-        expect(fill).toBe(accent);
+        // Too small for a border, it only gets a color. A servo is big enough for both.
+        const border = (part) => model.locator(`.outline.shown .zone.lit[data-part="${part}"]`).evaluate((el) => getComputedStyle(el).stroke);
+        expect(await border(23)).toBe('none');
         await page.mouse.click(...middle);
         await expect.poll(width).toBe(before);
+        await model.locator('li[data-part="1"]').click();
+        await expect.poll(width).toBeGreaterThan(before);
+        await expect.poll(() => border(1)).not.toBe('none');
     });
 
     for (const [name, width, height] of [['a phone', 390, 844], ['a small phone', 320, 568], ['a phone on its side', 844, 390]]) {

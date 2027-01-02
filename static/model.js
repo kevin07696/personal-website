@@ -38,12 +38,24 @@ function setUp(model, opener) {
         const group = row(part).closest('details');
         (group && !group.open ? group.querySelector('summary') : row(part)).classList.add('lit');
         for (const el of all(`.outline [data-part="${part}"]`)) el.classList.add('lit');
+        borders();
         if (!pointed || !pane) return;
         const tag = pane.querySelector('.part-name'), box = pane.getBoundingClientRect(), edge = stage.getBoundingClientRect();
         tag.textContent = `${part}  ${row(part).querySelector('span span').textContent}`;
         tag.hidden = false;
         tag.style.left = Math.max(edge.left + 4, Math.min(edge.right - tag.offsetWidth - 4, pointer.clientX + 14)) - box.left + 'px';
         tag.style.top = Math.max(edge.top + 4, pointer.clientY - 40) - box.top + 'px';
+    }
+
+    // A border only helps on a part that's big enough on screen to see inside it.
+    function borders() {
+        const svg = model.querySelector('.outline.shown');
+        if (!svg) return;
+        const pixels = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+        for (const zone of svg.querySelectorAll('.zone.lit')) {
+            const sides = pieces(zone).map((box) => Math.min(box.right - box.left, box.bottom - box.top));
+            zone.classList.toggle('bordered', Math.max(...sides) * pixels >= 24);
+        }
     }
 
     // Bring a part's row to the middle of the list. Only the list scrolls, so the picture stays in view.
@@ -215,8 +227,8 @@ function setUp(model, opener) {
     // the pointer, else the one its number points at, else the biggest. Clicking the same one
     // again goes back to the whole picture.
     let close = '', flight = 0;
-    function pieces(part, svg) {
-        return [...svg.querySelectorAll(`.zone[data-part="${part}"]`)].flatMap((zone) => zone.getAttribute('d').split('z').filter(Boolean).map((d) => {
+    function pieces(zone) {
+        return zone.getAttribute('d').split('z').filter(Boolean).map((d) => {
             const n = d.match(/-?\d+/g).map(Number), box = { left: n[0], right: n[0], top: n[1], bottom: n[1] };
             for (let i = 2, [x, y] = n; i < n.length; i += 2) {
                 x += n[i]; y += n[i + 1];
@@ -224,10 +236,10 @@ function setUp(model, opener) {
                 box.top = Math.min(box.top, y); box.bottom = Math.max(box.bottom, y);
             }
             return box;
-        }));
+        });
     }
     function approach(part, e) {
-        const svg = model.querySelector('.outline.shown'), boxes = svg ? pieces(part, svg) : [];
+        const svg = model.querySelector('.outline.shown'), zone = svg?.querySelector(`.zone[data-part="${part}"]`), boxes = zone ? pieces(zone) : [];
         if (!boxes.length) return;
         const on = svg.getBoundingClientRect(), { width, height } = svg.viewBox.baseVal, away = (b, x, y) => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
         const size = (b) => (b.right - b.left) * (b.bottom - b.top), dot = svg.querySelector(`g[data-part="${part}"] circle`);
@@ -256,7 +268,7 @@ function setUp(model, opener) {
             const box = pane.getBoundingClientRect();
             stage.scrollLeft += (box.left + u * box.width - (x + (frame.left + frame.width / 2 - x) * k));
             stage.scrollTop += (box.top + v * box.height - (y + (frame.top + frame.height / 2 - y) * k));
-            if (t < 1) requestAnimationFrame(step); else sharpen();
+            if (t < 1) requestAnimationFrame(step); else { borders(); sharpen(); }
         };
         step(start);
     }
