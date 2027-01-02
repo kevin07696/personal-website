@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block head %}<script type="module" src="{{ crate::assets::url("sketch.js") }}"></script>{% endblock %}
-{% block prompt %}Point at a sketch to build it{% endblock %}
+{% block prompt %}<span class="with-mouse">Point at a sketch to build it</span><span class="by-touch">Projects</span>{% endblock %}
 
 {% block content %}
 <h1 class="hidden">Projects</h1>

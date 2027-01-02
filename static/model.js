@@ -372,6 +372,7 @@ function setUp(model, opener) {
         for (const group of all('details')) group.open = false;
         model.classList.add('filling');
         model.showModal();
+        document.dispatchEvent(new CustomEvent('opened', { detail: model }));
     });
     model.querySelector('.close').addEventListener('click', () => model.close());
     // Close on a click outside, but not when a press only ends there.

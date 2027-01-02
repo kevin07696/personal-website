@@ -28,7 +28,10 @@ function open(index) {
         image.src = full;
         image.alt = caption;
     }
-    if (!viewer.open) viewer.showModal();
+    if (!viewer.open) {
+        viewer.showModal();
+        document.dispatchEvent(new CustomEvent('opened', { detail: viewer }));
+    }
 }
 
 if (buttons.length) {
@@ -37,10 +40,13 @@ if (buttons.length) {
         const button = e.target.closest('[data-full]');
         if (button) open(buttons.findIndex((b) => b.dataset.full === button.dataset.full));
     });
+    // Close on a click outside, but not when a press only ends there.
+    let outside = false;
+    viewer.addEventListener('pointerdown', (e) => { outside = e.target === viewer; });
     viewer.addEventListener('click', (e) => {
         const button = e.target.closest('button');
         if (button?.dataset.step) open(at + Number(button.dataset.step));
-        else if (button || e.target === viewer) viewer.close();
+        else if (button || (outside && e.target === viewer)) viewer.close();
     });
     viewer.addEventListener('keydown', (e) => {
         const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];

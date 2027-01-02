@@ -4,11 +4,11 @@ title: 'Peering Behind the Curtain: Preprocessing RAG using PG Vectors'
 short_title: RAG Preprocessing
 image_url: null
 tags:
-- rag
-- postgres
+- RAG
+- Postgres
 - pgvector
-- llm
-- ai
+- LLM
+- AI
 - car-dealership-rag
 is_published: true
 published_at: 2026-04-08T08:33:34.142911045Z
