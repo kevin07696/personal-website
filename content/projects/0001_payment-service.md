@@ -1,7 +1,6 @@
 ---
 slug: payment-service
-title: Payment Microservice
-short_title: Payment Service
+title: Payment Service
 description: Handles card and bank payments, refunds and saved payment methods.
 link: https://codeberg.org/kevin07696/payment-service
 tags: [Go, Payments, Microservice, Hexagonal architecture]
