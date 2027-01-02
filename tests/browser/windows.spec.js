@@ -259,6 +259,17 @@ test.describe('the next duck', () => {
         });
     }
 
+    test('stays open when a press ends somewhere else, and closes on a click outside', async ({ page }) => {
+        const model = page.locator('.model'), zoom = await model.getByRole('button', { name: 'Zoom in' }).boundingBox();
+        await page.mouse.move(zoom.x + 10, zoom.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(600, 300);
+        await page.mouse.up();
+        await expect(model).toBeVisible();
+        await page.mouse.click(5, 400);
+        await expect(model).toBeHidden();
+    });
+
     test('keeps the page still, and gives the focus back', async ({ page }) => {
         const before = await page.evaluate(() => scrollY);
         await page.mouse.move(500, 500);

@@ -374,6 +374,9 @@ function setUp(model, opener) {
         model.showModal();
     });
     model.querySelector('.close').addEventListener('click', () => model.close());
-    model.addEventListener('click', (e) => { if (e.target === model) model.close(); });
+    // Close on a click outside, but not when a press only ends there.
+    let outside = false;
+    model.addEventListener('pointerdown', (e) => { outside = e.target === model; });
+    model.addEventListener('click', (e) => { if (outside && e.target === model) model.close(); });
     model.addEventListener('close', () => { run++; light(); });
 }
